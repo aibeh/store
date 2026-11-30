@@ -91,8 +91,8 @@
     <div class="err hidden" id="panel-err"></div>
 
     <div class="cumples hidden" id="cumples">
-      <h2>🎂 Cumpleaños de esta semana</h2>
-      <div class="sub">Sumales sus 10 🔥 de regalo y mandales un saludo.</div>
+      <h2>🎂 Cumpleaños</h2>
+      <div class="sub">Los 10 🔥 de regalo se suman solos el día del cumple. Vos solo mandales el saludo.</div>
       <div id="lista-cumples"></div>
     </div>
 
@@ -264,7 +264,6 @@ Entrá en ${WEB} y tocá el botón de arriba a la derecha. Desde tu Perfil podé
             <div class="chips">
               <button class="btn ghost sm" onclick="sumar(${i},5,'Historia en Instagram')">+5 Historia IG</button>
               <button class="btn ghost sm" onclick="sumar(${i},15,'Trajo un amigo')">+15 Trajo un amigo</button>
-              <button class="btn ghost sm" onclick="sumar(${i},10,'Regalo de cumpleaños')">+10 Cumpleaños</button>
               <button class="btn ghost sm" onclick="sumarOtro(${i})">Otro…</button>
             </div>
             <div class="meta">Descontar por canje</div>
@@ -312,21 +311,35 @@ Entrá en ${WEB} y tocá el botón de arriba a la derecha. Desde tu Perfil podé
     function renderCumples() {
       const lista = datos.cumples || [];
       $("#cumples").classList.toggle("hidden", !lista.length);
-      $("#lista-cumples").innerHTML = lista.map((c) => {
-        const i = datos.clientes.findIndex((x) => x.fila === c.fila);
-        const cuando = c.dias === 0 ? "¡HOY!" : c.dias === 1 ? "mañana" : `en ${c.dias} días`;
+      const pendientes = lista.filter((c) => c.dias <= 0);
+      const proximos = lista.filter((c) => c.dias > 0);
+      const item = (c, k) => {
+        const cuando = c.dias === 0 ? "¡HOY!" : c.dias === -1 ? "fue ayer" : c.dias < 0 ? `fue hace ${-c.dias} días` : c.dias === 1 ? "mañana" : `en ${c.dias} días`;
         return `<div class="cu">
-          <div><div class="name" style="font-size:15px">${esc(c.nombre)}</div><span class="when">${cuando} · ${c.dia} de ${MESES[c.mes - 1]}</span></div>
-          <div class="acts">
-            <button class="btn dark sm" onclick="sumar(${i},10,'Regalo de cumpleaños')">+10 🔥</button>
-            <button class="btn wa sm" style="width:auto" onclick="saludar(${i})">Saludar</button>
-          </div>
+          <div><div class="name" style="font-size:15px">${esc(c.nombre)}</div><span class="when">${cuando} · ${c.dia} de ${MESES[c.mes - 1]}</span>
+            <div class="meta">${c.dias <= 0 ? "✅ Ya tiene sus 10 🔥" : "Los 10 🔥 se le suman solos ese día"}</div></div>
+          ${c.dias <= 0 ? `<div class="acts">
+            <button class="btn ghost sm" onclick="yaSaludado(${k})">Ya lo saludé</button>
+            <button class="btn wa sm" style="width:auto" onclick="saludar(${k})">Saludar</button>
+          </div>` : ""}
         </div>`;
-      }).join("");
+      };
+      $("#lista-cumples").innerHTML =
+        (pendientes.length ? `<div class="meta" style="margin-top:10px;font-weight:700">Pendientes de saludar</div>` + pendientes.map((c) => item(c, lista.indexOf(c))).join("") : "") +
+        (proximos.length ? `<div class="meta" style="margin-top:12px;font-weight:700">Próximos 7 días</div>` + proximos.map((c) => item(c, lista.indexOf(c))).join("") : "");
     }
-    window.saludar = (i) => {
-      const c = datos.clientes[i];
+    async function marcarSaludado(c) {
+      await api("/api/clientes-admin/accion", {tipo: "saludado", fila: c.fila, anio: c.anio});
+      await cargar();
+    }
+    window.saludar = async (k) => {
+      const c = datos.cumples[k];
       abrirWhatsApp(null, c.whatsapp, `¡Feliz cumple, ${c.nombre.split(" ")[0]}!\n\nDe parte de todo el equipo de AIBEH te regalamos 10 fueguitos. Ya los tenés en tu panel.\n\n¡Que tengas un día hermoso!`);
+      try { await marcarSaludado(c); toast(`Saludo a ${c.nombre.split(" ")[0]} marcado`); } catch (err) { toast(err.message); }
+    };
+    window.yaSaludado = async (k) => {
+      const c = datos.cumples[k];
+      try { await marcarSaludado(c); toast(`Listo, ${c.nombre.split(" ")[0]} ya no aparece como pendiente`); } catch (err) { toast(err.message); }
     };
 
     document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {

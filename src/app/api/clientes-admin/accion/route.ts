@@ -10,6 +10,7 @@ const PERMITIDAS: Record<string, string[]> = {
   alta: ["fila", "usuario", "password"],
   sumar: ["fila", "cantidad", "motivo"],
   password: ["fila", "password"],
+  saludado: ["fila", "anio"],
 };
 
 export async function POST(request: NextRequest) {
