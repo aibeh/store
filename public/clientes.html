@@ -334,7 +334,7 @@ Entrá en ${WEB} y tocá el botón de arriba a la derecha. Desde tu Perfil podé
     }
     window.saludar = async (k) => {
       const c = datos.cumples[k];
-      abrirWhatsApp(null, c.whatsapp, `¡Feliz cumple, ${c.nombre.split(" ")[0]}!\n\nDe parte de todo el equipo de AIBEH te regalamos 10 fueguitos. Ya los tenés en tu panel.\n\n¡Que tengas un día hermoso!`);
+      abrirWhatsApp(null, c.whatsapp, `Que los cumplas feliz, que los cumplas felizzzzz!!!\n\nFeliz cumple!!! Esperamos que pases un hermoso día!!\n\nDe parte de AIBEH te regalamos 10 fueguitos. Ya los tenés en tu panel.\n\nSaludos, Agus y Bauti!`);
       try { await marcarSaludado(c); toast(`Saludo a ${c.nombre.split(" ")[0]} marcado`); } catch (err) { toast(err.message); }
     };
     window.yaSaludado = async (k) => {
