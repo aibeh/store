@@ -6,7 +6,11 @@ interface EntregasResponse {
 
 // Habla con el Apps Script de entregas (la planilla). Solo corre del lado del servidor.
 export async function callEntregas(params: Record<string, string>): Promise<EntregasResponse> {
-  const url = new URL(process.env.ENTREGAS_URL || "");
+  if (!process.env.ENTREGAS_URL || !process.env.ENTREGAS_TOKEN) {
+    throw new Error("Entregas todavía no está conectada a la planilla.");
+  }
+
+  const url = new URL(process.env.ENTREGAS_URL);
 
   url.searchParams.set("token", process.env.ENTREGAS_TOKEN || "");
   Object.entries(params).forEach(([key, value]) => {
