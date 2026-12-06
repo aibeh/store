@@ -1,0 +1,369 @@
+/* Pestaña CRM (solo admin): a quién escribirle y qué respondió cada cliente.
+   Los datos salen de la planilla (pestañas "CRM Clientes" y "CRM Seguimiento") a través del script del CRM.
+   Los mensajes se mandan siempre 1 a 1 desde el WhatsApp de Bauti: acá solo se abren ya redactados. */
+(function () {
+  // Los textos de los mensajes. {nombre} se reemplaza por el primer nombre del cliente.
+  var MENSAJES = {
+    'Pedir opinión':
+      'Buenasss! Cómo va? Acá Bauti de AIBEH 😊\n\n' +
+      'Hoy me toca mandar mensajitos, y el primero es para agradecerte por elegirnos siempre ❤️\n\n' +
+      'También quería saber cómo viene todo con las vianditas. La idea es hacer un seguimiento cada tanto, sin molestar, pero asegurándonos de que todo venga bien. Si tenés un minutito, contame:\n\n' +
+      '1) ¿Cómo venís con las viandas? (Gusto y sabor)\n' +
+      '2) ¿Cómo te llegan? (puntualidad, estado, etc.)\n' +
+      '3) ¿Cuáles fueron tus favoritas? (Lo vamos a tener en cuenta para repetirlas)\n' +
+      '4) ¿Hubo alguna que no te gustó, o algún problema?\n' +
+      '5) ¿Qué mejorarías?\n\n' +
+      'Mil gracias! 🙏❤️ Y de todo corazón gracias por elegirnos y permitirnos trabajar de lo que amamos!',
+    '¿Pasó algo?':
+      'Buenasss {nombre}! ¿Cómo va? Acá Bauti de AIBEH 😊\n\n' +
+      'Hoy me toca escribirle a quienes en algún momento fueron parte de AIBEH, para saber cómo les fue. Primero que nada, no tenés ningún compromiso de responder, pero nos ayudaría un montón: le ponemos mucho amor a lo que hacemos y todos los días queremos seguir mejorando.\n\n' +
+      'Con total confianza, ¿pasó algo? ¿Hubo algo de las viandas, la entrega o el precio que no te cerró? ¿O fue por otro motivo que no tiene nada que ver con nosotros?\n\n' +
+      'Cualquier cosa que me cuentes nos sirve para mejorar! Espero que no te lo tomes a mal ya que no es la idea... El fin es perfeccionarnos y crecer para que todos tengan una buena experiencia con AIBEH ❤️'
+  };
+  var CAMPANIA_DE = { 'Fiel': 'Pedir opinión', 'Habitual perdido': '¿Pasó algo?' };
+  var DIAS_REPETIR = 90;   // a quien ya se le hizo esa campaña hace menos de esto, no se le vuelve a ofrecer
+  var SEGMENTOS = ['Habitual perdido', 'Atrasado', 'Fiel', 'Nuevo', 'Ocasional'];
+  var CLASE_SEG = { 'Habitual perdido': 'perdido', 'Atrasado': 'atrasado', 'Fiel': 'fiel', 'Nuevo': 'nuevo', 'Ocasional': 'ocasional' };
+
+  var raiz, ctx;
+  var datos = null;
+  var sub = 'escribir';          // escribir | todos | respuestas
+  var filtro = 'Todos';          // segmento elegido en "Todos"
+  var abierto = null;            // cliente con el detalle abierto (nombre)
+  var pendiente = {};            // nombre -> campaña: abrió WhatsApp y falta confirmar que lo mandó
+  var formulario = null;         // { nombre, campania }: formulario de respuesta abierto
+  var ultimaCarga = 0, cargando = false, toastT = null;
+
+  var ESQUELETO =
+    '<div class="barra-estado"><span class="txt sub" data-r="estado">Cargando…</span>' +
+    '<button class="btn-claro" type="button" data-acc="recargar">↻ Actualizar</button></div>' +
+    '<div class="err hidden" data-r="err"></div>' +
+    '<div class="aviso hidden" data-r="avisos"></div>' +
+    '<nav class="stabs">' +
+      '<button class="stab on" type="button" data-sub="escribir">Para escribir <span class="pill hidden" data-r="pill"></span></button>' +
+      '<button class="stab" type="button" data-sub="todos">Todos</button>' +
+      '<button class="stab" type="button" data-sub="respuestas">Respuestas <span class="pill gris hidden" data-r="pill-resp"></span></button>' +
+    '</nav>' +
+    '<section data-r="s-escribir"></section>' +
+    '<section data-r="s-todos" class="hidden"></section>' +
+    '<section data-r="s-respuestas" class="hidden"></section>' +
+    '<div class="toast" data-r="toast"></div>';
+
+  function r(n) { return raiz.querySelector('[data-r="' + n + '"]'); }
+  var esc = function (t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  };
+  var plata = function (n) { return '$' + Number(n || 0).toLocaleString('es-AR'); };
+  var primerNombre = function (n) { return String(n || '').trim().split(/\s+/)[0] || ''; };
+  var numero = function (n) { return n === null || n === undefined || n === '' ? '—' : String(n).replace('.', ','); };
+
+  // Número argentino → formato de wa.me (549 + característica + número)
+  function waNumero(texto) {
+    var d = String(texto).replace(/\D/g, '');
+    d = d.replace(/^54/, '').replace(/^9/, '').replace(/^0/, '');
+    if (d.length === 12 && d.slice(2, 4) === '15') d = d.slice(0, 2) + d.slice(4);
+    return '549' + d;
+  }
+  function abrirWhatsApp(numeroTexto, texto) {
+    window.open('https://wa.me/' + waNumero(numeroTexto) + '?text=' + encodeURIComponent(texto), '_blank');
+  }
+  function mensajePara(c, campania) {
+    return (MENSAJES[campania] || '').replace(/\{nombre\}/g, primerNombre(c.nombre));
+  }
+
+  function toast(msg) {
+    var t = r('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+  function mostrarError(msg) { var e = r('err'); e.textContent = msg; e.classList.toggle('hidden', !msg); }
+
+  function fechaAMs(txt) {
+    var m = String(txt || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : 0;
+  }
+  function hoyMs() { return fechaAMs(datos && datos.hoy) || Date.now(); }
+  // ¿Ya se le hizo esta campaña hace menos de DIAS_REPETIR días?
+  function campaniaReciente(c, campania) {
+    return (c.contactos || []).some(function (x) {
+      return x.campania === campania && (hoyMs() - fechaAMs(x.fecha)) / 86400000 < DIAS_REPETIR;
+    });
+  }
+  function tieneRespuesta(x) { return !!(x.llegada || x.favoritas || x.noGusto || x.problema || x.mejorar || x.comentario); }
+
+  /* ---------- Datos ---------- */
+  function guardarContacto(c, campania, campos) {
+    return ctx.api('/api/panel/crm/accion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ cliente: c.nombre, campania: campania }, campos || {}))
+    });
+  }
+
+  function cargar() {
+    if (cargando) return Promise.resolve();
+    cargando = true;
+    mostrarError('');
+    return ctx.api('/api/panel/crm/datos')
+      .then(function (d) { datos = d; ultimaCarga = Date.now(); render(); })
+      .catch(function (err) { if (!err.vencida) { mostrarError(err.message); if (!datos) r('estado').textContent = ''; } })
+      .then(function () { cargando = false; });
+  }
+
+  function render() {
+    if (!datos) return;
+    var res = datos.resumen || {};
+    r('estado').textContent = 'Semana en curso: ' + datos.semanaEnCurso + ' · ' + datos.total + ' clientes · ' +
+      'fieles ' + (res['Fiel'] || 0) + ' · atrasados ' + (res['Atrasado'] || 0) + ' · perdidos ' + (res['Habitual perdido'] || 0);
+
+    var av = datos.avisos || {}, partes = [];
+    if (av.sinCliente) partes.push('Hay <b>' + av.sinCliente + '</b> pedido(s) sin cliente en la columna N del Libro Diario: no se cuentan hasta que los completes.');
+    if (av.noEstaEnFicha && av.noEstaEnFicha.length) partes.push('No están en la Ficha de clientes: <b>' + esc(av.noEstaEnFicha.join(', ')) + '</b>.');
+    r('avisos').innerHTML = partes.join('<br>');
+    r('avisos').classList.toggle('hidden', !partes.length);
+
+    renderEscribir(); renderTodos(); renderRespuestas();
+  }
+
+  /* ---------- Para escribir ---------- */
+  function indiceDe(c) { return datos.clientes.indexOf(c); }
+
+  function stats(c) {
+    var partes = [];
+    if (c.ritmo) partes.push(numero(c.ritmo) + ' viandas por semana');
+    partes.push('último pedido ' + (c.ultimoPedido || '—') + (c.desdeUltimo ? ' (hace ' + c.desdeUltimo + ' sem.)' : ''));
+    partes.push('gastó ' + plata(c.gastado));
+    return partes.join(' · ');
+  }
+
+  function tarjetaEscribir(c, campania) {
+    var i = indiceDe(c);
+    var tend = c.tendencia === 'Baja' ? ' <span class="badge rojo">consume menos</span>' : '';
+    var accion;
+    if (pendiente[c.nombre] === campania) {
+      accion = '<div class="confirma">¿Mandaste el mensaje?' +
+        '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(campania) + '">Sí, lo mandé</button>' +
+        '<button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button>' +
+        '<button class="btn ghost sm" type="button" data-acc="reabrir" data-i="' + i + '" data-c="' + esc(campania) + '">Abrir WhatsApp de nuevo</button></div></div>';
+    } else if (c.whatsapp) {
+      accion = '<button class="btn wa" type="button" data-acc="escribir" data-i="' + i + '" data-c="' + esc(campania) + '">Escribir por WhatsApp</button>';
+    } else {
+      accion = '<div class="falta">Falta cargar el WhatsApp en la Ficha de clientes.</div>';
+    }
+    return '<div class="card"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(stats(c)) + '</div></div>' +
+      '<span class="badge seg ' + CLASE_SEG[c.segmento] + '">' + esc(c.segmento) + '</span></div>' + (tend ? '<div style="margin-top:6px">' + tend + '</div>' : '') +
+      '<div style="margin-top:10px">' + accion + '</div></div>';
+  }
+
+  function listaCampania(titulo, ayuda, campania, clientes) {
+    return '<h3 class="seccion">' + esc(titulo) + ' <span class="pill gris">' + clientes.length + '</span></h3>' +
+      '<div class="sub" style="margin-bottom:10px">' + ayuda + '</div>' +
+      (clientes.length ? clientes.map(function (c) { return tarjetaEscribir(c, campania); }).join('') :
+        '<div class="empty">No hay nadie para escribirle por ahora. 🙌</div>');
+  }
+
+  function formularioHtml(c, campania) {
+    var op = campania === 'Pedir opinión';
+    function campo(clave, etiqueta, ph) {
+      return '<label class="f">' + etiqueta + '<textarea rows="2" data-f="' + clave + '" placeholder="' + esc(ph || '') + '"></textarea></label>';
+    }
+    var selector = '<label class="f">Campaña<select data-f="campania">' + datos.campanias.map(function (x) {
+      return '<option' + (x === campania ? ' selected' : '') + '>' + esc(x) + '</option>';
+    }).join('') + '</select></label>';
+    return '<div class="formu" data-form="' + esc(c.nombre) + '">' +
+      '<div class="meta" style="font-weight:700;margin-bottom:6px">Anotar lo que respondió ' + esc(primerNombre(c.nombre)) + '</div>' + selector +
+      (op ? campo('llegada', 'Cómo llegan las viandas', 'Gusto, sabor, puntualidad, estado…') +
+            campo('favoritas', 'Las que más le gustaron') + campo('noGusto', 'Las que no le gustaron') : '') +
+      campo('problema', 'Algún problema') +
+      campo('mejorar', 'Qué mejoraría') +
+      campo('comentario', op ? 'Comentario' : 'Qué contó / motivo', op ? '' : 'Por qué dejó de pedir, lo que haya dicho…') +
+      '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="guardar" data-i="' + indiceDe(c) + '">Guardar respuesta</button>' +
+      '<button class="btn ghost sm" type="button" data-acc="cancelar">Cancelar</button></div></div>';
+  }
+
+  function renderEscribir() {
+    var fieles = [], perdidos = [], esperando = [];
+    datos.clientes.forEach(function (c) {
+      var puede = c.puedeEscribir === 'Sí';
+      if (c.segmento === 'Fiel' && puede && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
+      if (c.segmento === 'Habitual perdido' && puede && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
+
+      // Contactados hace poco y todavía sin respuesta anotada
+      var u = (c.contactos || [])[0];
+      if (u && (u.campania === 'Pedir opinión' || u.campania === '¿Pasó algo?') &&
+          (hoyMs() - fechaAMs(u.fecha)) / 86400000 <= 60 && !c.contactos.some(tieneRespuesta)) esperando.push(c);
+    });
+
+    var total = fieles.length + perdidos.length;
+    r('pill').textContent = total; r('pill').classList.toggle('hidden', !total);
+
+    var espera = esperando.length ?
+      '<h3 class="seccion">Esperando respuesta <span class="pill gris">' + esperando.length + '</span></h3>' +
+      '<div class="sub" style="margin-bottom:10px">Les escribiste y todavía no anotaste qué contestaron. Cuando te respondan, tocá <b>Anotar respuesta</b>.</div>' +
+      esperando.map(function (c) {
+        var u = c.contactos[0];
+        return '<div class="card"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(u.campania) + ' · le escribiste el ' + esc(u.fecha) + '</div></div>' +
+          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + indiceDe(c) + '" data-c="' + esc(u.campania) + '">Anotar respuesta</button></div>' +
+          (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') + '</div>';
+      }).join('') : '';
+
+    r('s-escribir').innerHTML =
+      listaCampania('Fieles: pedir opinión', 'Piden con regularidad y están al día. Se les escribe una sola vez cada ' + DIAS_REPETIR + ' días. Los que más gastaron van primero.', 'Pedir opinión', fieles) +
+      listaCampania('Habitual perdido: ¿pasó algo?', 'Pedían con regularidad y dejaron de hacerlo. Los que más gastaron van primero.', '¿Pasó algo?', perdidos) +
+      espera;
+  }
+
+  function escribir(c, campania) {
+    abrirWhatsApp(c.whatsapp, mensajePara(c, campania));
+    pendiente[c.nombre] = campania;
+    renderEscribir(); renderTodos();
+  }
+
+  function confirmarEnvio(c, campania) {
+    guardarContacto(c, campania)
+      .then(function () { delete pendiente[c.nombre]; toast('Anotado: le escribiste a ' + primerNombre(c.nombre)); return cargar(); })
+      .catch(function (e) { if (!e.vencida) toast(e.message); });
+  }
+
+  function guardarRespuesta(c) {
+    var cont = Array.prototype.filter.call(r('s-' + sub).querySelectorAll('[data-form]'), function (x) { return x.dataset.form === c.nombre; })[0];
+    if (!cont) return;
+    var campos = {};
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-f]'), function (x) { campos[x.dataset.f] = x.value.trim(); });
+    var campania = campos.campania; delete campos.campania;
+    var hay = Object.keys(campos).some(function (k) { return campos[k]; });
+    if (!hay && !confirm('No escribiste ninguna respuesta. ¿Guardar igual solo como contacto?')) return;
+    var boton = cont.querySelector('[data-acc="guardar"]');
+    boton.disabled = true; boton.textContent = 'Guardando…';
+    guardarContacto(c, campania, campos)
+      .then(function () { formulario = null; delete pendiente[c.nombre]; toast('Respuesta de ' + primerNombre(c.nombre) + ' guardada'); return cargar(); })
+      .catch(function (e) { boton.disabled = false; boton.textContent = 'Guardar respuesta'; if (!e.vencida) toast(e.message); });
+  }
+
+  /* ---------- Todos ---------- */
+  function renderTodos() {
+    var q = (r('s-todos').querySelector('[data-r="buscar"]') || {}).value || '';
+    var enfoque = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-r') === 'buscar';
+    var qn = ctx.util.sinTildes(q);
+
+    var chips = ['Todos'].concat(SEGMENTOS).map(function (s) {
+      var n = s === 'Todos' ? datos.total : (datos.resumen[s] || 0);
+      return '<button class="chipf ' + (filtro === s ? 'on' : '') + '" type="button" data-filtro="' + esc(s) + '">' + esc(s) + ' <b>' + n + '</b></button>';
+    }).join('');
+
+    var lista = datos.clientes.filter(function (c) {
+      return (filtro === 'Todos' || c.segmento === filtro) &&
+        (!qn || ctx.util.sinTildes(c.nombre + ' ' + c.whatsapp).indexOf(qn) >= 0);
+    });
+
+    r('s-todos').innerHTML =
+      '<input class="search" data-r="buscar" placeholder="Buscar por nombre o WhatsApp…" value="' + esc(q) + '">' +
+      '<div class="filtros">' + chips + '</div>' +
+      (lista.length ? lista.map(tarjetaTodos).join('') : '<div class="empty">No hay coincidencias.</div>');
+
+    if (enfoque) { var b = r('s-todos').querySelector('[data-r="buscar"]'); b.focus(); b.setSelectionRange(q.length, q.length); }
+  }
+
+  function dato(t, v) { return '<div class="dato"><span>' + esc(t) + '</span><b>' + esc(v) + '</b></div>'; }
+
+  function tarjetaTodos(c) {
+    var i = indiceDe(c);
+    var abiertoEste = abierto === c.nombre;
+    var tend = c.tendencia && c.tendencia !== '—' && c.tendencia !== 'Sin dato' ? (c.tendencia === 'Baja' ? ' · ⬇ consume menos' : c.tendencia === 'Sube' ? ' · ⬆ consume más' : '') : '';
+    var camp = CAMPANIA_DE[c.segmento];
+    var detalle = '';
+    if (abiertoEste) {
+      var hist = (c.contactos || []).map(function (x) {
+        return '<div class="hist"><b>' + esc(x.fecha) + '</b> · ' + esc(x.campania) +
+          [['Llegada', x.llegada], ['Favoritas', x.favoritas], ['No le gustó', x.noGusto], ['Problema', x.problema], ['Mejoraría', x.mejorar], ['Comentario', x.comentario]]
+            .filter(function (p) { return p[1]; }).map(function (p) { return '<div><span>' + p[0] + ':</span> ' + esc(p[1]) + '</div>'; }).join('') + '</div>';
+      }).join('') || '<div class="meta">Todavía no hay contactos anotados.</div>';
+      detalle = '<div class="detalle">' +
+        '<div class="datos">' + dato('Pedidos', c.pedidos) + dato('Viandas en total', c.viandas) + dato('Viandas por semana', numero(c.ritmo)) +
+          dato('Le alcanzan (sem.)', numero(c.cobertura)) + dato('Atraso (sem.)', c.atraso ? numero(c.atraso) : '0') + dato('Gastó', plata(c.gastado)) +
+          dato('WhatsApp', c.whatsapp || '—') + dato('Zona', c.zona || '—') + dato('Estado en la Ficha', c.estadoFicha || '—') + '</div>' +
+        (c.notas && c.notas.length ? '<div class="meta" style="margin:6px 0">' + esc(c.notas.join('. ')) + '</div>' : '') +
+        '<div class="meta" style="margin:10px 0 4px;font-weight:700">¿Se puede escribir? ' + esc(c.puedeEscribir) + '</div>' +
+        '<div class="chips">' +
+          (camp && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
+          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || 'Otra') + '">Anotar respuesta</button></div>' +
+        (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
+        (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') +
+        '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
+    }
+    return '<div class="card cl ' + (abiertoEste ? 'open' : '') + '" data-nombre="' + esc(c.nombre) + '">' +
+      '<div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(stats(c) + tend) + '</div></div>' +
+      '<span class="badge seg ' + CLASE_SEG[c.segmento] + '">' + esc(c.segmento) + '</span></div>' + detalle + '</div>';
+  }
+
+  /* ---------- Respuestas ---------- */
+  function renderRespuestas() {
+    var lista = datos.respuestas || [];
+    r('pill-resp').textContent = lista.length; r('pill-resp').classList.toggle('hidden', !lista.length);
+    if (!lista.length) {
+      r('s-respuestas').innerHTML = '<div class="empty">Todavía no anotaste respuestas. Cuando un cliente te conteste, tocá <b>Anotar respuesta</b>.</div>';
+      return;
+    }
+    var grupos = [['Cómo llegan las viandas', 'llegada'], ['Las que más les gustaron', 'favoritas'], ['Las que no les gustaron', 'noGusto'],
+      ['Problemas', 'problema'], ['Qué mejorarían', 'mejorar'], ['Comentarios y motivos', 'comentario']];
+    r('s-respuestas').innerHTML =
+      '<div class="sub" style="margin-bottom:10px">Todo lo que respondieron, ordenado por tema. ' + lista.length + ' respuesta(s) anotadas.</div>' +
+      grupos.map(function (g) {
+        var items = lista.filter(function (x) { return x[g[1]]; });
+        if (!items.length) return '';
+        return '<div class="card"><div class="name" style="font-size:15px">' + g[0] + ' <span class="pill gris">' + items.length + '</span></div>' +
+          items.map(function (x) {
+            return '<div class="resp"><span>' + esc(x.cliente) + ' · ' + esc(x.fecha) + '</span>' + esc(x[g[1]]) + '</div>';
+          }).join('') + '</div>';
+      }).join('');
+  }
+
+  /* ---------- Navegación ---------- */
+  function elegirSub(s) {
+    sub = s;
+    Array.prototype.forEach.call(raiz.querySelectorAll('.stab'), function (b) { b.classList.toggle('on', b.dataset.sub === s); });
+    ['escribir', 'todos', 'respuestas'].forEach(function (t) { r('s-' + t).classList.toggle('hidden', t !== s); });
+  }
+
+  Panel.registrar({
+    id: 'crm', titulo: 'CRM', icono: '💬', roles: ['admin'],
+    montar: function (contenedor, c) {
+      raiz = contenedor; ctx = c;
+      raiz.classList.add('t-clientes', 't-crm');
+      raiz.innerHTML = ESQUELETO;
+
+      raiz.addEventListener('click', function (e) {
+        var s = e.target.closest('[data-sub]');
+        if (s) { elegirSub(s.dataset.sub); return; }
+
+        var f = e.target.closest('[data-filtro]');
+        if (f) { filtro = f.dataset.filtro; renderTodos(); return; }
+
+        var b = e.target.closest('[data-acc]');
+        if (b) {
+          var cliente = datos && datos.clientes[Number(b.dataset.i)];
+          switch (b.dataset.acc) {
+            case 'recargar': cargar(); break;
+            case 'escribir': case 'reabrir': escribir(cliente, b.dataset.c); break;
+            case 'mande': confirmarEnvio(cliente, b.dataset.c); break;
+            case 'nomande': delete pendiente[cliente.nombre]; renderEscribir(); renderTodos(); break;
+            case 'responder': formulario = { nombre: cliente.nombre, campania: b.dataset.c }; abierto = cliente.nombre; renderEscribir(); renderTodos(); break;
+            case 'guardar': guardarRespuesta(cliente); break;
+            case 'cancelar': formulario = null; renderEscribir(); renderTodos(); break;
+          }
+          return;
+        }
+
+        // Tocar una tarjeta de "Todos" abre o cierra su detalle (no si tocás un campo o botón).
+        var card = e.target.closest('.cl');
+        if (card && !e.target.closest('button, input, textarea, select, label, .detalle')) {
+          abierto = abierto === card.dataset.nombre ? null : card.dataset.nombre;
+          renderTodos();
+        }
+      });
+      raiz.addEventListener('input', function (e) { if (e.target.matches('[data-r="buscar"]')) renderTodos(); });
+    },
+    mostrar: function () { if (!datos || Date.now() - ultimaCarga > 30000) cargar(); },
+    salir: function () { datos = null; abierto = null; formulario = null; pendiente = {}; ultimaCarga = 0; }
+  });
+})();

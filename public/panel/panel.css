@@ -211,3 +211,34 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-clientes .err { background: #fef3f2; color: var(--danger); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 8px 0; }
 .t-clientes .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; max-width: 90vw; text-align: center; }
 .t-clientes .toast.show { opacity: 1; }
+
+/* ---- pestaña CRM (usa las piezas de .t-clientes y suma las suyas) ---- */
+.t-crm .pill.gris { background: #b9b1a6; }
+.t-crm .seccion { font: 700 16px "Inter", sans-serif; letter-spacing: 0; margin: 18px 0 2px; }
+.t-crm .seccion:first-child { margin-top: 4px; }
+.t-crm .badge.seg { white-space: nowrap; }
+.t-crm .badge.perdido { background: #fde4e1; color: #b42318; }
+.t-crm .badge.atrasado { background: #fdebd7; color: #b45309; }
+.t-crm .badge.fiel { background: #e0f3e6; color: #067647; }
+.t-crm .badge.nuevo { background: #e1ecfa; color: #1d4f91; }
+.t-crm .badge.ocasional { background: #eeeae3; color: #6f665c; }
+.t-crm .badge.rojo { background: #fde4e1; color: #b42318; }
+.t-crm .falta { background: #fff8e1; border: 1px solid #f3dc8e; color: #7a5a00; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+.t-crm .confirma { background: #eefaf2; border: 1px solid #bfe5cc; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-top: 8px; }
+.t-crm .filtros { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; }
+.t-crm .chipf { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 99px; padding: 7px 12px; font: 600 13px "Inter"; cursor: pointer; white-space: nowrap; }
+.t-crm .chipf.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.t-crm .chipf b { margin-left: 3px; font-weight: 700; }
+.t-crm .datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.t-crm .dato { background: #faf7f2; border-radius: 10px; padding: 8px 10px; }
+.t-crm .dato span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.t-crm .dato b { font-size: 15px; word-break: break-word; }
+.t-crm .formu { background: #faf7f2; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; display: grid; gap: 8px; }
+.t-crm .formu label.f { margin: 0; }
+.t-crm .formu textarea, .t-crm .formu select { width: 100%; margin-top: 3px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: 15px "Inter"; background: #fff; color: var(--ink); resize: vertical; }
+.t-crm .hist { border-top: 1px solid var(--line); padding: 8px 0; font-size: 13.5px; }
+.t-crm .hist div { margin-top: 2px; }
+.t-crm .hist div span { color: var(--muted); font-weight: 600; }
+.t-crm .resp { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; white-space: pre-wrap; }
+.t-crm .resp span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.t-clientes.t-crm { max-width: 760px; }
