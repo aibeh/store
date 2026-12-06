@@ -301,7 +301,7 @@
           (camp && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
           (c.opinionNuevo && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
           '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
-          (c.difusion ? '<div class="meta" style="margin:8px 0 0">Difusión: <b>' + esc(c.difusion.grupo) + '</b> · ' + esc(c.difusion.motivo) + '</div>' : '') +
+          (c.difusion ? '<div class="meta" style="margin:8px 0 0">Difusión: <b>' + esc(c.difusion.grupo) + '</b>' + (c.difusion.prob ? ' (≈' + c.difusion.prob + '%)' : '') + ' · ' + esc(c.difusion.motivo) + '</div>' : '') +
         (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
         (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') +
         '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
@@ -350,13 +350,14 @@
     }
 
     var cabecera = '<div class="row" style="margin-bottom:10px"><div><h3 class="seccion" style="margin:0">Difusión de la semana que sigue a ' + esc(d.despuesDe || '—') + '</h3>' +
-      '<div class="sub">' + total + ' clientes para incluir. Ordenados por lo que gastaron.</div></div>' +
+      '<div class="sub">' + total + ' clientes para incluir. El porcentaje es cuántos de los que estaban en su misma situación compraron la semana siguiente, en tus semanas anteriores. Ordenados por lo que gastaron.</div></div>' +
       (total ? '<button class="btn ghost sm" type="button" data-acc="copiar" data-g="__todos" data-t="n">Copiar todos los nombres</button>' : '') + '</div>';
 
     var bloques = GRUPOS.map(function (g) {
       var lista = por[g];
       var items = lista.length ? lista.map(function (c) {
-        return '<div class="difu"><div><div class="name" style="font-size:15px">' + esc(c.nombre) + '</div><div class="meta">' + esc(c.difusion.motivo) +
+        return '<div class="difu"><div><div class="name" style="font-size:15px">' + esc(c.nombre) +
+          (c.difusion.prob ? ' <span class="prob">≈' + c.difusion.prob + '%</span>' : '') + '</div><div class="meta">' + esc(c.difusion.motivo) +
           ' · ' + (c.ritmo ? numero(c.ritmo) + ' viandas por semana' : 'sin ritmo todavía') + '</div></div>' +
           (c.whatsapp ? '' : '<span class="badge rojo">sin WhatsApp</span>') + '</div>';
       }).join('') : '<div class="empty" style="padding:14px">Nadie en este grupo.</div>';

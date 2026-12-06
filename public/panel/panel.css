@@ -244,3 +244,4 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-clientes.t-crm { max-width: 760px; }
 .t-crm .difu { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
 .t-crm .difu:first-of-type { margin-top: 8px; }
+.t-crm .prob { font-size: 12px; font-weight: 700; color: var(--ok); background: #e0f3e6; border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
