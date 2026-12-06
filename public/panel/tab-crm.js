@@ -41,6 +41,7 @@
   var abierto = null;            // cliente con el detalle abierto (nombre)
   var pendiente = {};            // nombre -> campaña: abrió WhatsApp y falta confirmar que lo mandó
   var formulario = null;         // { nombre, campania }: formulario de respuesta abierto
+  var semDif = 'actual';         // difusión: 'actual' (la semana que se está vendiendo) o 'siguiente'
   var ultimaCarga = 0, cargando = false, toastT = null;
 
   var ESQUELETO =
@@ -301,7 +302,7 @@
           (camp && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
           (c.opinionNuevo && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
           '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
-          (c.difusion ? '<div class="meta" style="margin:8px 0 0">Difusión: <b>' + esc(c.difusion.grupo) + '</b>' + (c.difusion.prob ? ' (≈' + c.difusion.prob + '%)' : '') + ' · ' + esc(c.difusion.motivo) + '</div>' : '') +
+          (c.yaPidio ? '<div class="meta" style="margin:8px 0 0">Ya pidió esta semana.</div>' : (c.difusionActual ? '<div class="meta" style="margin:8px 0 0">Difusión esta semana: <b>' + esc(c.difusionActual.grupo) + '</b>' + (c.difusionActual.prob ? ' (≈' + c.difusionActual.prob + '%)' : '') + ' · ' + esc(c.difusionActual.motivo) + '</div>' : '')) +
         (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
         (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') +
         '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
@@ -328,10 +329,13 @@
     try { document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(t);
   }
+  // La predicción que corresponde a la semana elegida (y null si no se incluye).
+  function difDe(c) { return semDif === 'actual' ? c.difusionActual : c.difusion; }
+
   function gruposDifusion() {
     var por = {};
     GRUPOS.forEach(function (g) { por[g] = []; });
-    datos.clientes.forEach(function (c) { if (c.difusion && por[c.difusion.grupo]) por[c.difusion.grupo].push(c); });
+    datos.clientes.forEach(function (c) { var d = difDe(c); if (d && por[d.grupo]) por[d.grupo].push(c); });
     GRUPOS.forEach(function (g) { por[g].sort(function (a, b) { return b.gastado - a.gastado; }); });
     return por;
   }
@@ -349,15 +353,23 @@
         'Además, el <b>' + pc(prueba.cobertura) + '</b> de los que compraron cada semana estaba en la lista.</div>';
     }
 
-    var cabecera = '<div class="row" style="margin-bottom:10px"><div><h3 class="seccion" style="margin:0">Difusión de la semana que sigue a ' + esc(d.despuesDe || '—') + '</h3>' +
-      '<div class="sub">' + total + ' clientes para incluir. El porcentaje es cuántos de los que estaban en su misma situación compraron la semana siguiente, en tus semanas anteriores. Ordenados por lo que gastaron.</div></div>' +
+    var yaPidieron = datos.clientes.filter(function (c) { return c.yaPidio; }).length;
+    var selector = '<div class="filtros" style="margin-bottom:10px">' +
+      '<button class="chipf ' + (semDif === 'actual' ? 'on' : '') + '" type="button" data-semdif="actual">Esta semana (' + esc(d.despuesDe || '—') + ')</button>' +
+      '<button class="chipf ' + (semDif === 'siguiente' ? 'on' : '') + '" type="button" data-semdif="siguiente">La semana que sigue</button></div>';
+    var titulo = semDif === 'actual' ? 'Difusión para ' + esc(d.despuesDe || 'esta semana') : 'Difusión para la semana que sigue a ' + esc(d.despuesDe || '—');
+    var ayuda = semDif === 'actual' ?
+      total + ' clientes que todavía no pidieron esta semana. Ya pidieron ' + yaPidieron + ' y no están en la lista.' :
+      total + ' clientes para la semana que sigue (incluye a los que ya pidieron esta semana y podrían volver a pedir).';
+    var cabecera = selector + '<div class="row" style="margin-bottom:10px"><div><h3 class="seccion" style="margin:0">' + titulo + '</h3>' +
+      '<div class="sub">' + ayuda + ' El porcentaje es cuántos de los que estaban en su misma situación compraron la semana siguiente, en tus semanas anteriores. Ordenados por lo que gastaron.</div></div>' +
       (total ? '<button class="btn ghost sm" type="button" data-acc="copiar" data-g="__todos" data-t="n">Copiar todos los nombres</button>' : '') + '</div>';
 
     var bloques = GRUPOS.map(function (g) {
       var lista = por[g];
       var items = lista.length ? lista.map(function (c) {
         return '<div class="difu"><div><div class="name" style="font-size:15px">' + esc(c.nombre) +
-          (c.difusion.prob ? ' <span class="prob">≈' + c.difusion.prob + '%</span>' : '') + '</div><div class="meta">' + esc(c.difusion.motivo) +
+          (difDe(c).prob ? ' <span class="prob">≈' + difDe(c).prob + '%</span>' : '') + '</div><div class="meta">' + esc(difDe(c).motivo) +
           ' · ' + (c.ritmo ? numero(c.ritmo) + ' viandas por semana' : 'sin ritmo todavía') + '</div></div>' +
           (c.whatsapp ? '' : '<span class="badge rojo">sin WhatsApp</span>') + '</div>';
       }).join('') : '<div class="empty" style="padding:14px">Nadie en este grupo.</div>';
@@ -417,6 +429,9 @@
         var s = e.target.closest('[data-sub]');
         if (s) { elegirSub(s.dataset.sub); return; }
 
+        var sd = e.target.closest('[data-semdif]');
+        if (sd) { semDif = sd.dataset.semdif; renderDifusion(); return; }
+
         var f = e.target.closest('[data-filtro]');
         if (f) { filtro = f.dataset.filtro; renderTodos(); return; }
 
@@ -446,6 +461,6 @@
       raiz.addEventListener('input', function (e) { if (e.target.matches('[data-r="buscar"]')) renderTodos(); });
     },
     mostrar: function () { if (!datos || Date.now() - ultimaCarga > 30000) cargar(); },
-    salir: function () { datos = null; abierto = null; formulario = null; pendiente = {}; ultimaCarga = 0; }
+    salir: function () { datos = null; semDif = 'actual'; abierto = null; formulario = null; pendiente = {}; ultimaCarga = 0; }
   });
 })();
