@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ea580c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Entregas AIBEH">
+  <title>Entregas AIBEH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --ink: #1f1b16;
+      --muted: #6f665c;
+      --line: #e8e1d6;
+      --brand: #ea580c;
+      --brand-dark: #c2410c;
+      --agr: #4285f4;
+      --agr-soft: #e8f0fe;
+      --extra-bg: #fff4cc;
+      --extra-ink: #8a5a00;
+      --cobrar-bg: #fff1e6;
+      --cobrar-ink: #b43d00;
+      --ok-bg: #e9f7ee;
+      --ok-ink: #0b6b3a;
+      --warn-bg: #fef3f2;
+      --warn-ink: #b42318;
+      --pend-bg: #eef3ff;
+      --pend-ink: #274690;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 16px; line-height: 1.45; padding-bottom: env(safe-area-inset-bottom);
+    }
+    [hidden] { display: none !important; }
+    button, select, input { font-family: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px 48px; }
+
+    /* ---- barra superior ---- */
+    .top { position: sticky; top: 0; z-index: 10; background: var(--brand); color: #fff;
+           padding: calc(12px + env(safe-area-inset-top)) 16px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+    .top-in { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { font-family: "Bebas Neue", "Inter", sans-serif; font-size: 30px; letter-spacing: .04em; line-height: 1; }
+    .sub { font-size: 14px; opacity: .95; font-weight: 500; }
+    .btn-top { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 10px; padding: 8px 14px;
+               font-size: 14px; font-weight: 600; min-height: 40px; cursor: pointer; }
+    .btn-top:active { background: rgba(255,255,255,.3); }
+
+    /* ---- controles ---- */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 12px; }
+    .campo { display: flex; flex-direction: column; gap: 3px; flex: 1 1 180px; min-width: 0; }
+    .campo label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    select, .buscar {
+      width: 100%; min-height: 46px; padding: 10px 12px; font-size: 16px; color: var(--ink);
+      background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    }
+    select:focus, .buscar:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+    .actualizar { min-height: 46px; padding: 0 16px; border: 1px solid var(--line); background: #fff; border-radius: 12px;
+                  font-size: 15px; font-weight: 700; cursor: pointer; align-self: flex-end; }
+    .actualizar:disabled { opacity: .6; }
+    .estado { font-size: 13px; color: var(--muted); flex: 1 1 100%; }
+    .banner { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid #fecdca; border-radius: 12px; padding: 10px 14px; margin: 10px 0; font-size: 14px; }
+
+    /* ---- resumen ---- */
+    .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 16px; }
+    .kpi.cobrar { grid-column: 1 / -1; order: -1; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+    .kpi .t { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .kpi .v { font-family: "Bebas Neue", "Inter", sans-serif; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .kpi.cobrar { background: var(--cobrar-bg); border-color: #f8c9a3; }
+    .kpi.cobrar .v { color: var(--cobrar-ink); }
+
+    .vistas { display: inline-grid; grid-template-columns: 1fr 1fr; background: #ece6dc; border-radius: 14px; padding: 4px; gap: 4px; width: 100%; max-width: 420px; }
+    .vistas button { border: 0; background: transparent; padding: 12px 10px; border-radius: 10px; font-size: 15px; font-weight: 700;
+                     color: var(--muted); cursor: pointer; min-height: 46px; }
+    .vistas button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+    .barra .buscar { flex: 1 1 220px; }
+
+    /* ---- tarjetas ---- */
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .grupo { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .grupo h2 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 30px; letter-spacing: .03em; margin: 0; }
+    .grupo span { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .grupo.primero { margin-top: 4px; }
+
+    .orden { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .orden.listo { background: #f4faf6; border-color: #cfe9d9; }
+    .orden.sin-pedido { background: var(--warn-bg); border-color: #fecdca; }
+    .cab { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; }
+    .num { width: 44px; height: 44px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; font-size: 18px;
+           display: flex; align-items: center; justify-content: center; }
+    .num.caj { background: var(--ink); border-radius: 12px; font-size: 22px; }
+    .quien { min-width: 0; }
+    .quien h3 { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+    .quien p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .badge { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 10px; background: #ece6dc; color: var(--ink); white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: #f0ece5; }
+    .chip.agr { background: var(--agr); color: #fff; }
+    .chip.warn { background: #fff2cc; color: #8a5a00; }
+    .chip.ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+    .viandas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .viandas li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; font-size: 15px; }
+    .viandas b { background: var(--ink); color: #fff; border-radius: 8px; text-align: center; padding: 2px 0; font-variant-numeric: tabular-nums; }
+    details.v > summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--brand-dark); padding: 6px 0; list-style: none; min-height: 32px; }
+    details.v > summary::-webkit-details-marker { display: none; }
+    details.v > summary::before { content: "▸ "; }
+    details.v[open] > summary::before { content: "▾ "; }
+    .extras { background: var(--extra-bg); color: var(--extra-ink); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; }
+    .extras small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+
+    .pago { border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 15px; background: #f0ece5; }
+    .pago + .pago { margin-top: -4px; }
+    .pago.cobrar { background: var(--cobrar-bg); color: var(--cobrar-ink); border: 1px solid #f8c9a3; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .pago.cobrar .monto { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; }
+    .pago.pagado { background: var(--ok-bg); color: var(--ok-ink); }
+    .pago.pend { background: var(--pend-bg); color: var(--pend-ink); }
+    .pago.aviso { background: var(--warn-bg); color: var(--warn-ink); }
+    .pago.junto { background: transparent; color: var(--muted); font-weight: 500; padding: 4px 0; font-size: 13px; }
+    .modo-emp .pago { font-size: 13px; padding: 6px 10px; }
+    .modo-emp .pago.cobrar .monto { font-size: 22px; }
+
+    .vacio { text-align: center; color: var(--muted); padding: 40px 16px; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; }
+    details.fuera { margin-top: 28px; }
+    details.fuera > summary { cursor: pointer; font-weight: 800; padding: 12px 14px; background: #ece6dc; border-radius: 12px; list-style: none; }
+    details.fuera > summary::-webkit-details-marker { display: none; }
+    details.fuera .grid { margin-top: 12px; }
+    .pie { margin-top: 28px; color: var(--muted); font-size: 12.5px; text-align: center; }
+
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } .kpi .v { font-size: 40px; } .kpis { grid-template-columns: repeat(3, 1fr); } .kpi.cobrar { grid-column: auto; order: 0; } }
+    @media (min-width: 1024px) { .grid { grid-template-columns: repeat(3, 1fr); } .wrap { padding-bottom: 64px; } }
+
+    /* ---- login ---- */
+    .login { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 24px 20px; max-width: 420px; margin: 0 auto; }
+    .login h1 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 44px; letter-spacing: .04em; margin: 0; color: var(--brand); line-height: 1; }
+    .login p { color: var(--muted); margin: 6px 0 22px; }
+    .login input { width: 100%; font: inherit; font-size: 20px; text-align: center; letter-spacing: .15em; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .primary { width: 100%; background: var(--brand); color: #fff; border: 0; border-radius: 12px; padding: 14px 16px; font-size: 16px; font-weight: 700; min-height: 50px; cursor: pointer; margin-top: 10px; }
+    .primary:disabled { opacity: .6; }
+    .msg { font-size: 14px; margin: 8px 0 0; min-height: 20px; color: var(--warn-ink); }
+
+    @media print {
+      .top, .toolbar, .vistas, .barra, .pie { display: none !important; }
+      body { background: #fff; }
+      .orden { break-inside: avoid; border-color: #bbb; }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      details.v > * { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+  <section id="login" class="login" hidden>
+    <h1>Entregas AIBEH</h1>
+    <p>Ingresá el PIN para ver las entregas.</p>
+    <form id="login-form" autocomplete="off">
+      <input id="pin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="PIN" placeholder="PIN" required>
+      <button class="primary" type="submit" id="login-btn">Entrar</button>
+      <p id="login-msg" class="msg" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="top-in">
+        <div>
+          <div class="brand">Entregas AIBEH</div>
+          <div class="sub" id="periodo">&nbsp;</div>
+        </div>
+        <button class="btn-top" id="logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="toolbar">
+        <div class="campo">
+          <label for="dia">Reparto</label>
+          <select id="dia" aria-label="Reparto"></select>
+        </div>
+        <button class="actualizar" id="refresh" type="button">Actualizar</button>
+        <div class="estado" id="estado">Cargando…</div>
+      </div>
+      <div class="banner" id="banner" hidden role="alert"></div>
+
+      <div id="contenido" hidden>
+        <div class="kpis">
+          <div class="kpi"><div class="t">Entregas</div><div class="v" id="k-entregas">0</div></div>
+          <div class="kpi cobrar"><div class="t">Efectivo a cobrar</div><div class="v" id="k-efectivo">$0</div></div>
+          <div class="kpi"><div class="t">Cajones</div><div class="v" id="k-cajones">0</div></div>
+        </div>
+
+        <div class="barra">
+          <div class="vistas" role="group" aria-label="Vista">
+            <button type="button" id="v-entregar" aria-pressed="true">🚚 Entregar</button>
+            <button type="button" id="v-empaquetar" aria-pressed="false">📦 Empaquetar</button>
+          </div>
+          <input class="buscar" id="buscar" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" autocomplete="off">
+        </div>
+
+        <div id="lista"></div>
+        <div id="fuera-wrap"></div>
+        <p class="pie">Solo lectura: para cambiar algo, editá la hoja en la planilla y tocá “Actualizar”.</p>
+      </div>
+    </main>
+  </div>
+
+<script>
+(function () {
+  var REFRESH_MS = 60000;
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return Number(n || 0).toLocaleString('es-AR'); };
+  var plata = function (n) { return '$' + fmt(n); };
+
+  var datos = null;       // última respuesta de la planilla
+  var vista = 'entregar'; // 'entregar' | 'empaquetar'
+  var timer = null;
+  var cargando = false;
+
+  function guardar(k, v) { try { localStorage.setItem('aibeh_entregas_' + k, v); } catch (e) {} }
+  function leer(k) { try { return localStorage.getItem('aibeh_entregas_' + k); } catch (e) { return null; } }
+
+  function mostrar(cual) { $('login').hidden = cual !== 'login'; $('app').hidden = cual !== 'app'; }
+
+  function el(tag, cls, texto) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (texto !== undefined) n.textContent = texto;
+    return n;
+  }
+  function sinTildes(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+  // "2 × Zapallitos rellenos" -> { q: 2, nombre: "Zapallitos rellenos" }
+  function parseVianda(linea) {
+    var m = /^(\d+)\s*×\s*(.+)$/.exec(linea);
+    return m ? { q: Number(m[1]), nombre: m[2] } : { q: 0, nombre: linea };
+  }
+
+  function totalViandas(f) {
+    return f.viandas.reduce(function (s, l) { return s + parseVianda(l).q; }, 0);
+  }
+
+  // ---------- piezas de la tarjeta ----------
+  function cajaPago(linea) {
+    var cobrar = /^COBRAR EFECTIVO\s+(\$[\d.]+)/i.exec(linea);
+    if (cobrar) {
+      var c = el('div', 'pago cobrar');
+      c.appendChild(el('span', '', 'Cobrar en efectivo'));
+      c.appendChild(el('span', 'monto', cobrar[1]));
+      return c;
+    }
+    if (/^Se cobra junto/i.test(linea)) return el('div', 'pago junto', linea);
+    if (/pagado/i.test(linea)) return el('div', 'pago pagado', linea);
+    if (/pendiente/i.test(linea)) return el('div', 'pago pend', linea);
+    if (/revisar/i.test(linea)) return el('div', 'pago aviso', linea);
+    return el('div', 'pago', linea);
+  }
+
+  function listaViandas(f) {
+    var ul = el('ul', 'viandas');
+    f.viandas.forEach(function (l) {
+      var v = parseVianda(l);
+      var li = el('li');
+      li.appendChild(el('b', '', v.q ? String(v.q) : '•'));
+      li.appendChild(el('span', '', v.nombre));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function tarjeta(f, modo) {
+    var card = el('article', 'orden' + (f.listo ? ' listo' : '') + (f.sinPedido ? ' sin-pedido' : '') + (modo === 'empaquetar' ? ' modo-emp' : ''));
+
+    var cab = el('div', 'cab');
+    if (modo === 'entregar') cab.appendChild(el('div', 'num', f.n === null ? '—' : String(f.n)));
+    else cab.appendChild(el('div', 'num caj', f.cajon ? String(f.cajon) : '–'));
+
+    var quien = el('div', 'quien');
+    quien.appendChild(el('h3', '', f.cliente));
+    var sub = f.detalle;
+    if (modo === 'empaquetar' && f.n !== null) sub = (sub ? sub + ' · ' : '') + 'Parada ' + f.n;
+    if (sub) quien.appendChild(el('p', '', sub));
+    cab.appendChild(quien);
+    if (modo === 'entregar' && f.cajon) cab.appendChild(el('div', 'badge', 'Cajón ' + f.cajon));
+    card.appendChild(cab);
+
+    if (f.sinPedido) {
+      card.appendChild(el('div', 'pago aviso', '⚠️ No encontré el pedido de esta parada. Elegí quién es en la planilla.'));
+      return card;
+    }
+
+    var chips = el('div', 'chips');
+    if (f.pack) chips.appendChild(el('span', 'chip', f.pack));
+    if (f.agrandado) chips.appendChild(el('span', 'chip agr', 'AGRANDADO'));
+    if (f.aviso) chips.appendChild(el('span', 'chip warn', f.aviso));
+    if (f.listo) chips.appendChild(el('span', 'chip ok', '✔ Listo'));
+    card.appendChild(chips);
+
+    if (f.extras.length) {
+      var ex = el('div', 'extras');
+      ex.appendChild(el('small', '', 'Extras'));
+      ex.appendChild(el('span', '', f.extras.join(' · ')));
+      card.appendChild(ex);
+    }
+
+    if (modo === 'empaquetar') {
+      card.appendChild(listaViandas(f));
+    } else if (f.viandas.length) {
+      var det = el('details', 'v');
+      det.appendChild(el('summary', '', 'Ver viandas (' + totalViandas(f) + ')'));
+      det.appendChild(listaViandas(f));
+      card.appendChild(det);
+    }
+
+    f.pago.forEach(function (linea) { card.appendChild(cajaPago(linea)); });
+    return card;
+  }
+
+  // ---------- armado de la lista ----------
+  function filtradas(filas) {
+    var q = sinTildes($('buscar').value.trim());
+    if (!q) return filas;
+    return filas.filter(function (f) { return sinTildes(f.cliente).indexOf(q) >= 0; });
+  }
+
+  function agrupadoPorCajon(filas) {
+    var grupos = {};
+    filas.forEach(function (f, i) {
+      var k = f.cajon || '';
+      (grupos[k] = grupos[k] || []).push({ f: f, i: i });
+    });
+    var claves = Object.keys(grupos).sort(function (a, b) {
+      if (!a) return 1; if (!b) return -1;
+      var na = parseInt(a, 10), nb = parseInt(b, 10);
+      if (isNaN(na) !== isNaN(nb)) return isNaN(na) ? 1 : -1;
+      return (na - nb) || (a < b ? -1 : a > b ? 1 : 0);
+    });
+    return claves.map(function (k) {
+      grupos[k].sort(function (x, y) { return ((x.f.n === null ? 9999 : x.f.n) - (y.f.n === null ? 9999 : y.f.n)) || (x.i - y.i); });
+      return { cajon: k, filas: grupos[k].map(function (o) { return o.f; }) };
+    });
+  }
+
+  function renderLista() {
+    var cont = $('lista');
+    cont.textContent = '';
+    var filas = filtradas(datos.paradas);
+
+    if (!filas.length) {
+      cont.appendChild(el('div', 'vacio', datos.paradas.length ? 'Ningún cliente coincide con la búsqueda.' : 'Esta hoja todavía no tiene paradas.'));
+      return;
+    }
+
+    if (vista === 'entregar') {
+      var orden = filas.map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
+        return ((a.f.n === null ? 9999 : a.f.n) - (b.f.n === null ? 9999 : b.f.n)) || (a.i - b.i);
+      });
+      var g = el('div', 'grid');
+      orden.forEach(function (o) { g.appendChild(tarjeta(o.f, 'entregar')); });
+      cont.appendChild(g);
+      return;
+    }
+
+    agrupadoPorCajon(filas).forEach(function (grupo, idx) {
+      var cab = el('div', 'grupo' + (idx === 0 ? ' primero' : ''));
+      cab.appendChild(el('h2', '', grupo.cajon ? 'Cajón ' + grupo.cajon : 'Sin cajón asignado'));
+      var viandas = grupo.filas.reduce(function (s, f) { return s + totalViandas(f); }, 0);
+      cab.appendChild(el('span', '', grupo.filas.length + (grupo.filas.length === 1 ? ' pedido' : ' pedidos') + ' · ' + viandas + ' viandas'));
+      cont.appendChild(cab);
+      var g = el('div', 'grid');
+      grupo.filas.forEach(function (f) { g.appendChild(tarjeta(f, 'empaquetar')); });
+      cont.appendChild(g);
+    });
+  }
+
+  function renderFuera() {
+    var wrap = $('fuera-wrap');
+    wrap.textContent = '';
+    var filas = filtradas(datos.fuera);
+    if (!datos.fuera.length) return;
+
+    var det = el('details', 'fuera');
+    det.appendChild(el('summary', '', 'Pedidos de la semana que no están en esta ruta (' + datos.fuera.length + ')'));
+    var g = el('div', 'grid');
+    filas.forEach(function (f) { g.appendChild(tarjeta(f, 'empaquetar')); });
+    det.appendChild(g);
+    wrap.appendChild(det);
+  }
+
+  function render() {
+    $('periodo').textContent = datos.mes + ' · Semana ' + datos.semana + ' · ' + datos.dia;
+    $('estado').textContent = 'Actualizado ' + datos.actualizado + ' · ' + datos.paradas.length + (datos.paradas.length === 1 ? ' pedido' : ' pedidos');
+    $('k-entregas').textContent = fmt(datos.totales.entregas);
+    $('k-efectivo').textContent = plata(datos.totales.efectivo);
+    var cajones = {};
+    datos.paradas.forEach(function (f) { if (f.cajon) cajones[f.cajon] = true; });
+    $('k-cajones').textContent = fmt(Object.keys(cajones).length);
+    $('v-entregar').setAttribute('aria-pressed', vista === 'entregar' ? 'true' : 'false');
+    $('v-empaquetar').setAttribute('aria-pressed', vista === 'empaquetar' ? 'true' : 'false');
+    $('contenido').hidden = false;
+    $('banner').hidden = true;
+    renderLista();
+    renderFuera();
+  }
+
+  function error(mensaje) {
+    var b = $('banner');
+    b.textContent = datos ? 'No se pudo actualizar (' + mensaje + '). Se muestran los datos de las ' + datos.actualizado + '.' : mensaje;
+    b.hidden = false;
+    if (!datos) $('estado').textContent = 'Sin datos';
+  }
+
+  // ---------- comunicación ----------
+  function pedir(url) {
+    return fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (res) {
+      if (res.status === 401) { detener(); mostrar('login'); return null; }
+      return res.json().then(function (body) {
+        if (!res.ok) throw new Error(body.error || 'Error al leer la planilla');
+        return body;
+      });
+    });
+  }
+
+  function cargarLista() {
+    return pedir('/api/entregas/lista').then(function (r) {
+      if (!r) return null;
+      var sel = $('dia');
+      var actual = sel.value || leer('dia') || '';
+      sel.textContent = '';
+      r.hojas.forEach(function (h) {
+        var o = el('option', '', h.dia + ' · ' + String(h.mes).slice(0, 3) + ' S' + h.semana);
+        o.value = h.dia;
+        sel.appendChild(o);
+      });
+      if (!r.hojas.length) return [];
+      var existe = r.hojas.some(function (h) { return h.dia === actual; });
+      sel.value = existe ? actual : r.hojas[0].dia;
+      return r.hojas;
+    });
+  }
+
+  function cargar(auto) {
+    if (cargando) return Promise.resolve();
+    if (auto && document.activeElement === $('buscar')) return Promise.resolve();
+    cargando = true;
+    $('refresh').disabled = true;
+
+    return cargarLista()
+      .then(function (hojas) {
+        if (hojas === null) return;
+        mostrar('app');
+        if (!hojas.length) {
+          datos = null;
+          $('contenido').hidden = true;
+          $('estado').textContent = 'Sin hojas';
+          $('periodo').textContent = ' ';
+          error('Todavía no hay hojas de entregas armadas. Armá una desde la pestaña “Entregas” de la planilla.');
+          return;
+        }
+        guardar('dia', $('dia').value);
+        return pedir('/api/entregas/data?dia=' + encodeURIComponent($('dia').value)).then(function (d) {
+          if (!d) return;
+          datos = d;
+          render();
+          iniciar();
+        });
+      })
+      .catch(function (e) { mostrar('app'); error(e.message || 'Sin conexión'); iniciar(); })
+      .then(function () { cargando = false; $('refresh').disabled = false; });
+  }
+
+  function iniciar() {
+    if (timer) return;
+    timer = setInterval(function () { if (!document.hidden) cargar(true); }, REFRESH_MS);
+  }
+  function detener() { if (timer) { clearInterval(timer); timer = null; } datos = null; }
+
+  // ---------- eventos ----------
+  function elegirVista(v) { vista = v; guardar('vista', v); if (datos) render(); }
+  $('v-entregar').addEventListener('click', function () { elegirVista('entregar'); });
+  $('v-empaquetar').addEventListener('click', function () { elegirVista('empaquetar'); });
+  $('buscar').addEventListener('input', function () { if (datos) { renderLista(); renderFuera(); } });
+  $('refresh').addEventListener('click', function () { cargar(false); });
+  $('dia').addEventListener('change', function () { datos = null; cargar(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden) cargar(true); });
+
+  $('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('login-btn'), msg = $('login-msg');
+    msg.textContent = '';
+    btn.disabled = true; btn.textContent = 'Entrando…';
+    fetch('/api/entregas/login', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: $('pin').value })
+    })
+      .then(function (res) { return res.json().then(function (b) { return { ok: res.ok, body: b }; }); })
+      .then(function (r) {
+        if (!r.ok) { msg.textContent = r.body.error || 'No se pudo entrar.'; $('pin').select(); return; }
+        $('pin').value = '';
+        cargar(false);
+      })
+      .catch(function () { msg.textContent = 'Sin conexión. Probá de nuevo.'; })
+      .then(function () { btn.disabled = false; btn.textContent = 'Entrar'; });
+  });
+
+  $('logout').addEventListener('click', function () {
+    fetch('/api/entregas/logout', { method: 'POST', credentials: 'same-origin' }).then(function () {
+      detener(); mostrar('login'); $('pin').focus();
+    });
+  });
+
+  var guardada = leer('vista');
+  if (guardada === 'entregar' || guardada === 'empaquetar') vista = guardada;
+  cargar(false);
+})();
+</script>
+</body>
+</html>

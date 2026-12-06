@@ -29,13 +29,14 @@ module.exports = {
       beforeFiles: [
         {source: "/cocina", destination: "/cocina.html"},
         {source: "/clientes", destination: "/clientes.html"},
+        {source: "/entregas", destination: "/entregas.html"},
       ],
     };
   },
   async headers() {
     return [
       {
-        source: "/(cocina|cocina.html|api/cocina/:path*|clientes|clientes.html|api/cuenta/:path*|api/clientes-admin/:path*|api/cupones/:path*)",
+        source: "/(cocina|cocina.html|api/cocina/:path*|entregas|entregas.html|api/entregas/:path*|clientes|clientes.html|api/cuenta/:path*|api/clientes-admin/:path*|api/cupones/:path*)",
         headers: [
           {key: "X-Robots-Tag", value: "noindex, nofollow"},
           {key: "Cache-Control", value: "no-store"},
