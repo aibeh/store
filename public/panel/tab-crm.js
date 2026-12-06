@@ -21,14 +21,15 @@
       'Cualquier cosa que me cuentes nos sirve para mejorar! Espero que no te lo tomes a mal ya que no es la idea... El fin es perfeccionarnos y crecer para que todos tengan una buena experiencia con AIBEH ❤️'
   };
   MENSAJES['Opinión nuevo'] =
-    'Buenasss {nombre}! ¿Cómo va? Acá Bauti de AIBEH 😊\n\n' +
-    'Vi que hace poquito hiciste tu primer pedido con nosotros y quería agradecerte por confiar en AIBEH ❤️ Como recién arrancás, me encantaría saber cómo te fue. Si tenés un minutito, contame:\n\n' +
-    '1) ¿Cómo te llegaron las viandas? (puntualidad, estado, etc.)\n' +
-    '2) ¿Qué te parecieron? (gusto, sabor y porciones)\n' +
-    '3) ¿Cuáles te gustaron más?\n' +
-    '4) ¿Hubo alguna que no te gustó, o algún problema?\n' +
-    '5) ¿Qué mejorarías?\n\n' +
-    'Mil gracias! 🙏❤️ Tu opinión nos ayuda un montón para seguir mejorando todos los días.';
+    'Buenassss👋 Cómo estasss? Por acá Bauti de AIBEH ❤️  No queremos molestarte, pero como fue tu primera compra con nosotros queríamos conocer tu experiencia🫠♥️\n\n' +
+    'Que te parecieron las viandas?\n' +
+    '• Porción (Cantidad)\n' +
+    '• Sabor / Gusto\n' +
+    '• Presentación \n\n' +
+    'Y por otro lado, respecto al servicio:\n' +
+    '• Entrega \n' +
+    '• Atención\n\n' +
+    'Este mensajito lo mandamos siempre a todos los clientes nuevos de aibeh para conocer su experiencia💚 Y seguir mejorando día a día🥳🔥';
   var CAMPANIA_DE = { 'Fiel': 'Pedir opinión', 'Habitual perdido': '¿Pasó algo?' };
   var DIAS_REPETIR = 90;   // a quien ya se le hizo esa campaña hace menos de esto, no se le vuelve a ofrecer
   var SEGMENTOS = ['Habitual perdido', 'Atrasado', 'Fiel', 'Nuevo', 'Ocasional'];
@@ -76,8 +77,10 @@
     if (d.length === 12 && d.slice(2, 4) === '15') d = d.slice(0, 2) + d.slice(4);
     return '549' + d;
   }
+  // Sin número cargado en la Ficha, WhatsApp se abre con el mensaje listo y se elige el contacto a mano.
   function abrirWhatsApp(numeroTexto, texto) {
-    window.open('https://wa.me/' + waNumero(numeroTexto) + '?text=' + encodeURIComponent(texto), '_blank');
+    var destino = String(numeroTexto || '').replace(/\D/g, '') ? waNumero(numeroTexto) : '';
+    window.open('https://wa.me/' + destino + '?text=' + encodeURIComponent(texto), '_blank');
   }
   function mensajePara(c, campania) {
     return (MENSAJES[campania] || '').replace(/\{nombre\}/g, primerNombre(c.nombre));
@@ -157,10 +160,10 @@
         '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(campania) + '">Sí, lo mandé</button>' +
         '<button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button>' +
         '<button class="btn ghost sm" type="button" data-acc="reabrir" data-i="' + i + '" data-c="' + esc(campania) + '">Abrir WhatsApp de nuevo</button></div></div>';
-    } else if (c.whatsapp) {
-      accion = '<button class="btn wa" type="button" data-acc="escribir" data-i="' + i + '" data-c="' + esc(campania) + '">Escribir por WhatsApp</button>';
     } else {
-      accion = '<div class="falta">Falta cargar el WhatsApp en la Ficha de clientes.</div>';
+      accion = '<button class="btn wa" type="button" data-acc="escribir" data-i="' + i + '" data-c="' + esc(campania) + '">' +
+        (c.whatsapp ? 'Escribir por WhatsApp' : 'Abrir WhatsApp con el mensaje') + '</button>' +
+        (c.whatsapp ? '' : '<div class="falta" style="margin-top:8px">Todavía no tiene el WhatsApp cargado en la Ficha: se abre WhatsApp con el mensaje listo y elegís el contacto vos.</div>');
     }
     return '<div class="card"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(stats(c)) + '</div></div>' +
       '<span class="badge seg ' + CLASE_SEG[c.segmento] + '">' + esc(c.segmento) + '</span></div>' + (tend ? '<div style="margin-top:6px">' + tend + '</div>' : '') +
@@ -175,20 +178,29 @@
   }
 
   function formularioHtml(c, campania) {
-    var op = campania === 'Pedir opinión' || campania === 'Opinión nuevo';
+    var nuevo = campania === 'Opinión nuevo';
+    var op = campania === 'Pedir opinión' || nuevo;
     function campo(clave, etiqueta, ph) {
       return '<label class="f">' + etiqueta + '<textarea rows="2" data-f="' + clave + '" placeholder="' + esc(ph || '') + '"></textarea></label>';
     }
     var selector = '<label class="f">Campaña<select data-f="campania">' + datos.campanias.map(function (x) {
       return '<option' + (x === campania ? ' selected' : '') + '>' + esc(x) + '</option>';
     }).join('') + '</select></label>';
-    return '<div class="formu" data-form="' + esc(c.nombre) + '">' +
-      '<div class="meta" style="font-weight:700;margin-bottom:6px">Anotar lo que respondió ' + esc(primerNombre(c.nombre)) + '</div>' + selector +
-      (op ? campo('llegada', 'Cómo llegan las viandas', 'Gusto, sabor, puntualidad, estado…') +
+    var campos = '';
+    if (nuevo) {
+      campos = campo('favoritas', 'Qué le pareció de las viandas', 'Porción, sabor, presentación…') +
+        campo('noGusto', 'Qué no le gustó') +
+        campo('llegada', 'Servicio: entrega y atención') +
+        campo('problema', 'Algún problema') + campo('mejorar', 'Qué mejoraría') + campo('comentario', 'Comentario');
+    } else {
+      campos = (op ? campo('llegada', 'Cómo llegan las viandas', 'Gusto, sabor, puntualidad, estado…') +
             campo('favoritas', 'Las que más le gustaron') + campo('noGusto', 'Las que no le gustaron') : '') +
-      campo('problema', 'Algún problema') +
-      campo('mejorar', 'Qué mejoraría') +
-      campo('comentario', op ? 'Comentario' : 'Qué contó / motivo', op ? '' : 'Por qué dejó de pedir, lo que haya dicho…') +
+        campo('problema', 'Algún problema') +
+        campo('mejorar', 'Qué mejoraría') +
+        campo('comentario', op ? 'Comentario' : 'Qué contó / motivo', op ? '' : 'Por qué dejó de pedir, lo que haya dicho…');
+    }
+    return '<div class="formu" data-form="' + esc(c.nombre) + '">' +
+      '<div class="meta" style="font-weight:700;margin-bottom:6px">Anotar lo que respondió ' + esc(primerNombre(c.nombre)) + '</div>' + selector + campos +
       '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="guardar" data-i="' + indiceDe(c) + '">Guardar respuesta</button>' +
       '<button class="btn ghost sm" type="button" data-acc="cancelar">Cancelar</button></div></div>';
   }
@@ -299,8 +311,8 @@
         (c.notas && c.notas.length ? '<div class="meta" style="margin:6px 0">' + esc(c.notas.join('. ')) + '</div>' : '') +
         '<div class="meta" style="margin:10px 0 4px;font-weight:700">¿Se puede escribir? ' + esc(c.puedeEscribir) + '</div>' +
         '<div class="chips">' +
-          (camp && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
-          (c.opinionNuevo && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
+          (camp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
+          (c.opinionNuevo ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
           '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
           (c.yaPidio ? '<div class="meta" style="margin:8px 0 0">Ya pidió esta semana.</div>' : (c.difusionActual ? '<div class="meta" style="margin:8px 0 0">Difusión esta semana: <b>' + esc(c.difusionActual.grupo) + '</b>' + (c.difusionActual.prob ? ' (≈' + c.difusionActual.prob + '%)' : '') + ' · ' + esc(c.difusionActual.motivo) + '</div>' : '')) +
         (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
