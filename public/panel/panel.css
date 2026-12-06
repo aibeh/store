@@ -171,3 +171,43 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
   .t-entregas .orden { break-inside: avoid; border-color: #bbb; }
   .t-entregas .grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ═════════ Pestaña CLIENTES (solo admin) ═════════ */
+.t-clientes { --brand-soft: #fff3ea; --wa: #1fa855; max-width: 760px; margin: 0 auto; font-size: 15px; }
+.t-clientes .hidden { display: none !important; }
+.t-clientes .sub { color: var(--muted); font-size: 13px; }
+.t-clientes .btn { border: 0; border-radius: 10px; padding: 11px 14px; font: 600 14px "Inter"; cursor: pointer; }
+.t-clientes .btn:disabled { opacity: .5; cursor: default; }
+.t-clientes .btn.wa { background: var(--wa); color: #fff; width: 100%; }
+.t-clientes .btn.dark { background: var(--ink); color: #fff; }
+.t-clientes .btn.ghost { background: #f0ece5; color: var(--ink); }
+.t-clientes .btn.sm { padding: 7px 10px; font-size: 12px; }
+.t-clientes .stabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+.t-clientes .stab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; font: 600 14px "Inter"; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.t-clientes .stab.on { color: var(--ink); border-color: var(--brand); }
+.t-clientes .pill { display: inline-block; background: var(--brand); color: #fff; border-radius: 99px; padding: 1px 7px; font-size: 11px; margin-left: 4px; }
+.t-clientes .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.t-clientes .card.nuevo { border-left: 4px solid var(--brand); }
+.t-clientes .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.t-clientes .name { font-weight: 700; font-size: 16px; }
+.t-clientes .meta { color: var(--muted); font-size: 13px; }
+.t-clientes .creds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.t-clientes label.f { font-size: 12px; color: var(--muted); display: block; }
+.t-clientes label.f input { margin-top: 3px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: 600 15px "Inter"; background: #fdfbf8; }
+.t-clientes .fire { color: var(--brand); font-weight: 700; font-size: 20px; }
+.t-clientes .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.t-clientes .search { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; font: 15px "Inter"; margin-bottom: 10px; background: #fff; }
+.t-clientes .cl { cursor: pointer; }
+.t-clientes .detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.t-clientes .cl.open .detail { display: block; }
+.t-clientes .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.t-clientes .aviso { background: var(--brand-soft); border: 1px solid #fcd3b6; border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px; }
+.t-clientes .cumples { background: linear-gradient(135deg, #fff3ea, #ffe7d4); border: 1px solid #fcd3b6; border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+.t-clientes .cumples h2 { margin: 0 0 2px; font-size: 15px; font-family: "Inter", sans-serif; letter-spacing: 0; font-weight: 700; }
+.t-clientes .cu { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 10px 12px; margin-top: 8px; flex-wrap: wrap; }
+.t-clientes .cu .acts { margin-left: auto; display: flex; gap: 6px; }
+.t-clientes .when { font-size: 12px; font-weight: 700; color: var(--brand); }
+.t-clientes .empty { text-align: center; color: var(--muted); padding: 30px 10px; font-size: 14px; }
+.t-clientes .err { background: #fef3f2; color: var(--danger); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 8px 0; }
+.t-clientes .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; max-width: 90vw; text-align: center; }
+.t-clientes .toast.show { opacity: 1; }
