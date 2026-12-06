@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ea580c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>AIBEH · Panel interno</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/panel/panel.css">
+</head>
+<body>
+
+  <section id="login" class="login" hidden>
+    <h1 id="login-titulo">AIBEH</h1>
+    <p id="login-texto">Ingresá el PIN para entrar.</p>
+    <form id="login-form" autocomplete="off">
+      <input id="pin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="PIN" placeholder="PIN" required>
+      <button class="primary" type="submit" id="login-btn">Entrar</button>
+      <p id="login-msg" class="msg err" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <div class="cabecera">
+      <header class="top">
+        <div class="top-in">
+          <div>
+            <div class="brand" id="brand">AIBEH</div>
+            <div class="sub" id="sub">&nbsp;</div>
+          </div>
+          <button class="link-btn" id="logout" type="button">Salir</button>
+        </div>
+      </header>
+      <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+    </div>
+    <main class="wrap" id="contenido"></main>
+  </div>
+
+  <script src="/panel/core.js"></script>
+  <script src="/panel/tab-entregas.js"></script>
+  <script src="/panel/tab-cocina.js"></script>
+  <script>Panel.iniciar();</script>
+</body>
+</html>

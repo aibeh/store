@@ -2,15 +2,14 @@ import type {NextRequest} from "next/server";
 
 import {NextResponse} from "next/server";
 
-import {ENTREGAS_COOKIE, callEntregas, isAuthorized} from "@/lib/entregas";
+import {callEntregas} from "@/lib/entregas";
+import {rolDe} from "@/lib/panel";
 
 export const dynamic = "force-dynamic";
 
-// Hojas de entregas armadas ("Miércoles", "Viernes"...), para el selector de la página.
+// Hojas de entregas armadas ("Miércoles", "Viernes"...), para el selector de la pestaña.
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request.cookies.get(ENTREGAS_COOKIE)?.value)) {
-    return NextResponse.json({error: "No autorizado."}, {status: 401});
-  }
+  if (!rolDe(request)) return NextResponse.json({error: "No autorizado."}, {status: 401});
 
   try {
     const data = await callEntregas({accion: "lista"});

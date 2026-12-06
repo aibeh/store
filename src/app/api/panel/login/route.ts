@@ -3,22 +3,22 @@ import type {NextRequest} from "next/server";
 import {NextResponse} from "next/server";
 
 import {
-  ENTREGAS_COOKIE,
-  ENTREGAS_SESSION_SECONDS,
+  PANEL_COOKIE,
+  PANEL_SESSION_SECONDS,
   clearFailures,
+  cookieValue,
   getIp,
-  isEntregasConfigured,
   isLocked,
-  pinMatches,
+  isPanelConfigured,
   registerFailure,
-  sessionValue,
-} from "@/lib/entregas";
+  rolPorPin,
+} from "@/lib/panel";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  if (!isEntregasConfigured()) {
-    return NextResponse.json({error: "La página todavía no está configurada."}, {status: 503});
+  if (!isPanelConfigured()) {
+    return NextResponse.json({error: "El panel todavía no está configurado."}, {status: 503});
   }
 
   const ip = getIp(request.headers);
@@ -30,10 +30,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = (await request.json().catch(() => ({}))) as {pin?: unknown};
+  const body = (await request.json().catch(() => ({}))) as {pin?: unknown; panel?: unknown};
   const pin = typeof body.pin === "string" ? body.pin.trim() : "";
+  const panel = body.panel === "admin" ? "admin" : "equipo";
+  const rol = pin ? rolPorPin(pin, panel) : null;
 
-  if (!pin || !pinMatches(pin)) {
+  if (!rol) {
     registerFailure(ip);
     await new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -42,14 +44,14 @@ export async function POST(request: NextRequest) {
 
   clearFailures(ip);
 
-  const response = NextResponse.json({ok: true});
+  const response = NextResponse.json({ok: true, rol});
 
-  response.cookies.set(ENTREGAS_COOKIE, sessionValue(), {
+  response.cookies.set(PANEL_COOKIE, cookieValue(rol), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
-    maxAge: ENTREGAS_SESSION_SECONDS,
+    maxAge: PANEL_SESSION_SECONDS,
   });
 
   return response;
