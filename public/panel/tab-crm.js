@@ -20,6 +20,15 @@
       'Con total confianza, ¿pasó algo? ¿Hubo algo de las viandas, la entrega o el precio que no te cerró? ¿O fue por otro motivo que no tiene nada que ver con nosotros?\n\n' +
       'Cualquier cosa que me cuentes nos sirve para mejorar! Espero que no te lo tomes a mal ya que no es la idea... El fin es perfeccionarnos y crecer para que todos tengan una buena experiencia con AIBEH ❤️'
   };
+  MENSAJES['Opinión nuevo'] =
+    'Buenasss {nombre}! ¿Cómo va? Acá Bauti de AIBEH 😊\n\n' +
+    'Vi que hace poquito hiciste tu primer pedido con nosotros y quería agradecerte por confiar en AIBEH ❤️ Como recién arrancás, me encantaría saber cómo te fue. Si tenés un minutito, contame:\n\n' +
+    '1) ¿Cómo te llegaron las viandas? (puntualidad, estado, etc.)\n' +
+    '2) ¿Qué te parecieron? (gusto, sabor y porciones)\n' +
+    '3) ¿Cuáles te gustaron más?\n' +
+    '4) ¿Hubo alguna que no te gustó, o algún problema?\n' +
+    '5) ¿Qué mejorarías?\n\n' +
+    'Mil gracias! 🙏❤️ Tu opinión nos ayuda un montón para seguir mejorando todos los días.';
   var CAMPANIA_DE = { 'Fiel': 'Pedir opinión', 'Habitual perdido': '¿Pasó algo?' };
   var DIAS_REPETIR = 90;   // a quien ya se le hizo esa campaña hace menos de esto, no se le vuelve a ofrecer
   var SEGMENTOS = ['Habitual perdido', 'Atrasado', 'Fiel', 'Nuevo', 'Ocasional'];
@@ -41,10 +50,12 @@
     '<div class="aviso hidden" data-r="avisos"></div>' +
     '<nav class="stabs">' +
       '<button class="stab on" type="button" data-sub="escribir">Para escribir <span class="pill hidden" data-r="pill"></span></button>' +
+      '<button class="stab" type="button" data-sub="difusion">Difusión</button>' +
       '<button class="stab" type="button" data-sub="todos">Todos</button>' +
       '<button class="stab" type="button" data-sub="respuestas">Respuestas <span class="pill gris hidden" data-r="pill-resp"></span></button>' +
     '</nav>' +
     '<section data-r="s-escribir"></section>' +
+    '<section data-r="s-difusion" class="hidden"></section>' +
     '<section data-r="s-todos" class="hidden"></section>' +
     '<section data-r="s-respuestas" class="hidden"></section>' +
     '<div class="toast" data-r="toast"></div>';
@@ -122,7 +133,7 @@
     r('avisos').innerHTML = partes.join('<br>');
     r('avisos').classList.toggle('hidden', !partes.length);
 
-    renderEscribir(); renderTodos(); renderRespuestas();
+    renderEscribir(); renderDifusion(); renderTodos(); renderRespuestas();
   }
 
   /* ---------- Para escribir ---------- */
@@ -163,7 +174,7 @@
   }
 
   function formularioHtml(c, campania) {
-    var op = campania === 'Pedir opinión';
+    var op = campania === 'Pedir opinión' || campania === 'Opinión nuevo';
     function campo(clave, etiqueta, ph) {
       return '<label class="f">' + etiqueta + '<textarea rows="2" data-f="' + clave + '" placeholder="' + esc(ph || '') + '"></textarea></label>';
     }
@@ -182,19 +193,20 @@
   }
 
   function renderEscribir() {
-    var fieles = [], perdidos = [], esperando = [];
+    var fieles = [], perdidos = [], nuevos = [], esperando = [];
     datos.clientes.forEach(function (c) {
       var puede = c.puedeEscribir === 'Sí';
       if (c.segmento === 'Fiel' && puede && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
       if (c.segmento === 'Habitual perdido' && puede && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
+      if (c.opinionNuevo && puede && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
 
       // Contactados hace poco y todavía sin respuesta anotada
       var u = (c.contactos || [])[0];
-      if (u && (u.campania === 'Pedir opinión' || u.campania === '¿Pasó algo?') &&
+      if (u && (u.campania === 'Pedir opinión' || u.campania === '¿Pasó algo?' || u.campania === 'Opinión nuevo') &&
           (hoyMs() - fechaAMs(u.fecha)) / 86400000 <= 60 && !c.contactos.some(tieneRespuesta)) esperando.push(c);
     });
 
-    var total = fieles.length + perdidos.length;
+    var total = fieles.length + perdidos.length + nuevos.length;
     r('pill').textContent = total; r('pill').classList.toggle('hidden', !total);
 
     var espera = esperando.length ?
@@ -209,6 +221,7 @@
 
     r('s-escribir').innerHTML =
       listaCampania('Fieles: pedir opinión', 'Piden con regularidad y están al día. Se les escribe una sola vez cada ' + DIAS_REPETIR + ' días. Los que más gastaron van primero.', 'Pedir opinión', fieles) +
+      listaCampania('Nuevos: pedir opinión', 'Hicieron su primer pedido hace poco. Una vez que probaron las viandas, contale que te cuenten qué les pareció.', 'Opinión nuevo', nuevos) +
       listaCampania('Habitual perdido: ¿pasó algo?', 'Pedían con regularidad y dejaron de hacerlo. Los que más gastaron van primero.', '¿Pasó algo?', perdidos) +
       espera;
   }
@@ -286,7 +299,9 @@
         '<div class="meta" style="margin:10px 0 4px;font-weight:700">¿Se puede escribir? ' + esc(c.puedeEscribir) + '</div>' +
         '<div class="chips">' +
           (camp && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
-          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || 'Otra') + '">Anotar respuesta</button></div>' +
+          (c.opinionNuevo && c.whatsapp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
+          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
+          (c.difusion ? '<div class="meta" style="margin:8px 0 0">Difusión: <b>' + esc(c.difusion.grupo) + '</b> · ' + esc(c.difusion.motivo) + '</div>' : '') +
         (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
         (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') +
         '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
@@ -294,6 +309,71 @@
     return '<div class="card cl ' + (abiertoEste ? 'open' : '') + '" data-nombre="' + esc(c.nombre) + '">' +
       '<div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(stats(c) + tend) + '</div></div>' +
       '<span class="badge seg ' + CLASE_SEG[c.segmento] + '">' + esc(c.segmento) + '</span></div>' + detalle + '</div>';
+  }
+
+  /* ---------- Difusión ---------- */
+  var GRUPOS = ['Muy probable', 'Probable', 'Puede ser'];
+  var CLASE_GRUPO = { 'Muy probable': 'fiel', 'Probable': 'atrasado', 'Puede ser': 'ocasional' };
+
+  function copiar(texto, mensaje) {
+    function listo() { toast(mensaje); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(listo, function () { copiarViejo(texto); listo(); });
+    } else { copiarViejo(texto); listo(); }
+  }
+  function copiarViejo(texto) {
+    var t = document.createElement('textarea');
+    t.value = texto; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(t);
+  }
+  function gruposDifusion() {
+    var por = {};
+    GRUPOS.forEach(function (g) { por[g] = []; });
+    datos.clientes.forEach(function (c) { if (c.difusion && por[c.difusion.grupo]) por[c.difusion.grupo].push(c); });
+    GRUPOS.forEach(function (g) { por[g].sort(function (a, b) { return b.gastado - a.gastado; }); });
+    return por;
+  }
+
+  function renderDifusion() {
+    var d = datos.difusion || {}, prueba = d.prueba, por = gruposDifusion();
+    var total = GRUPOS.reduce(function (n, g) { return n + por[g].length; }, 0);
+
+    var pruebaHtml = '';
+    if (prueba && prueba.semanas) {
+      var pc = function (v) { return v === null || v === undefined ? '—' : v + '%'; };
+      pruebaHtml = '<div class="aviso"><b>¿Qué tan bien acierta?</b> Probé este criterio con las últimas ' + prueba.semanas + ' semanas: ' +
+        'de los clientes que marcó como <b>Muy probable</b>, compró el <b>' + pc(prueba.grupos['Muy probable'].acierto) + '</b>; ' +
+        'como <b>Probable</b>, el <b>' + pc(prueba.grupos['Probable'].acierto) + '</b>; y como <b>Puede ser</b>, el <b>' + pc(prueba.grupos['Puede ser'].acierto) + '</b>. ' +
+        'Además, el <b>' + pc(prueba.cobertura) + '</b> de los que compraron cada semana estaba en la lista.</div>';
+    }
+
+    var cabecera = '<div class="row" style="margin-bottom:10px"><div><h3 class="seccion" style="margin:0">Difusión de la semana que sigue a ' + esc(d.despuesDe || '—') + '</h3>' +
+      '<div class="sub">' + total + ' clientes para incluir. Ordenados por lo que gastaron.</div></div>' +
+      (total ? '<button class="btn ghost sm" type="button" data-acc="copiar" data-g="__todos" data-t="n">Copiar todos los nombres</button>' : '') + '</div>';
+
+    var bloques = GRUPOS.map(function (g) {
+      var lista = por[g];
+      var items = lista.length ? lista.map(function (c) {
+        return '<div class="difu"><div><div class="name" style="font-size:15px">' + esc(c.nombre) + '</div><div class="meta">' + esc(c.difusion.motivo) +
+          ' · ' + (c.ritmo ? numero(c.ritmo) + ' viandas por semana' : 'sin ritmo todavía') + '</div></div>' +
+          (c.whatsapp ? '' : '<span class="badge rojo">sin WhatsApp</span>') + '</div>';
+      }).join('') : '<div class="empty" style="padding:14px">Nadie en este grupo.</div>';
+      return '<div class="card"><div class="row"><div class="name">' + esc(g) + ' <span class="badge seg ' + CLASE_GRUPO[g] + '">' + lista.length + '</span></div>' +
+        (lista.length ? '<div class="chips" style="margin:0"><button class="btn ghost sm" type="button" data-acc="copiar" data-g="' + esc(g) + '" data-t="n">Copiar nombres</button>' +
+        '<button class="btn ghost sm" type="button" data-acc="copiar" data-g="' + esc(g) + '" data-t="w">Copiar números</button></div>' : '') + '</div>' + items + '</div>';
+    }).join('');
+
+    r('s-difusion').innerHTML = pruebaHtml + cabecera + bloques;
+  }
+
+  function copiarGrupo(g, tipo) {
+    var por = gruposDifusion();
+    var lista = g === '__todos' ? GRUPOS.reduce(function (a, x) { return a.concat(por[x]); }, []) : por[g];
+    var items = lista.filter(function (c) { return tipo === 'n' || c.whatsapp; });
+    var texto = items.map(function (c) { return tipo === 'n' ? c.nombre : c.whatsapp; }).join('\n');
+    copiar(texto, (tipo === 'n' ? 'Copiaste ' + items.length + ' nombres' : 'Copiaste ' + items.length + ' números'));
   }
 
   /* ---------- Respuestas ---------- */
@@ -322,7 +402,7 @@
   function elegirSub(s) {
     sub = s;
     Array.prototype.forEach.call(raiz.querySelectorAll('.stab'), function (b) { b.classList.toggle('on', b.dataset.sub === s); });
-    ['escribir', 'todos', 'respuestas'].forEach(function (t) { r('s-' + t).classList.toggle('hidden', t !== s); });
+    ['escribir', 'difusion', 'todos', 'respuestas'].forEach(function (t) { r('s-' + t).classList.toggle('hidden', t !== s); });
   }
 
   Panel.registrar({
@@ -341,7 +421,7 @@
 
         var b = e.target.closest('[data-acc]');
         if (b) {
-          var cliente = datos && datos.clientes[Number(b.dataset.i)];
+          var cliente = datos && datos.clientes[Number(b.dataset.i)];  // (en 'copiar' no se usa)
           switch (b.dataset.acc) {
             case 'recargar': cargar(); break;
             case 'escribir': case 'reabrir': escribir(cliente, b.dataset.c); break;
@@ -350,6 +430,7 @@
             case 'responder': formulario = { nombre: cliente.nombre, campania: b.dataset.c }; abierto = cliente.nombre; renderEscribir(); renderTodos(); break;
             case 'guardar': guardarRespuesta(cliente); break;
             case 'cancelar': formulario = null; renderEscribir(); renderTodos(); break;
+            case 'copiar': copiarGrupo(b.dataset.g, b.dataset.t); break;
           }
           return;
         }

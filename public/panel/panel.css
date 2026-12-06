@@ -242,3 +242,5 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-crm .resp { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; white-space: pre-wrap; }
 .t-crm .resp span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
 .t-clientes.t-crm { max-width: 760px; }
+.t-crm .difu { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
+.t-crm .difu:first-of-type { margin-top: 8px; }
