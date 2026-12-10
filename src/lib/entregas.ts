@@ -28,12 +28,35 @@ export async function callEntregas(params: Record<string, string>): Promise<Entr
   return data;
 }
 
+// Marcar o desmarcar un pago en el Libro Diario. Solo corre del lado del servidor.
+export async function postEntregas(body: Record<string, unknown>): Promise<EntregasResponse> {
+  if (!process.env.ENTREGAS_URL || !process.env.ENTREGAS_TOKEN) {
+    throw new Error("Entregas todavía no está conectada a la planilla.");
+  }
+
+  const response = await fetch(process.env.ENTREGAS_URL, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify({...body, token: process.env.ENTREGAS_TOKEN}),
+    cache: "no-store",
+    redirect: "follow",
+  });
+
+  if (!response.ok) throw new Error("La planilla no respondió.");
+
+  const data = (await response.json()) as EntregasResponse;
+
+  if (!data.ok) throw new Error(data.error || "No se pudo guardar en la planilla.");
+
+  return data;
+}
+
 // Para el personal: se sacan los cobros ANTES de mandar los datos al navegador
 // (no alcanza con esconderlos en la pantalla).
 export function sinCobros(data: EntregasResponse): EntregasResponse {
   const quitar = (filas: unknown): unknown[] =>
     Array.isArray(filas)
-      ? filas.map((fila) => ({...(fila as Record<string, unknown>), pago: []}))
+      ? filas.map((fila) => ({...(fila as Record<string, unknown>), pago: [], cobros: []}))
       : [];
   const totales = (data.totales || {}) as {entregas?: number};
 

@@ -1,5 +1,6 @@
 /* Pestaña ENTREGAS: el reparto (orden de la ruta) y el empaquetado (por cajón).
-   Lee las hojas "Entregas {día}" de la planilla. Solo lectura.
+   Lee las hojas "Entregas {día}" de la planilla. Lo único que escribe es el
+   tilde de "pagado" (solo administración), que se anota en el Libro Diario.
    Al personal el servidor le quita los cobros: acá solo se muestra lo que llegue. */
 (function () {
   var REFRESH_MS = 60000;
@@ -7,6 +8,11 @@
 
   var raiz, ctx;
   var datos = null, vista = 'entregar', timer = null, cargando = false;
+  // Tilde de pagado: tarjeta abierta, tarjeta que se está guardando y su último error.
+  var abierto = null, guardando = null, errorPago = null;
+  // Cambia cada vez que se guarda un pago, para descartar lecturas viejas que lleguen tarde.
+  var version = 0;
+  var METODOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['cuenta_dni', 'Cuenta DNI']];
 
   var ESQUELETO =
     '<div class="toolbar">' +
@@ -29,7 +35,7 @@
         '<input class="buscar" data-r="buscar" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" autocomplete="off">' +
       '</div>' +
       '<div data-r="lista"></div><div data-r="fuera-wrap"></div>' +
-      '<p class="pie">Solo lectura: para cambiar algo, editá la hoja en la planilla y tocá “Actualizar”.</p>' +
+      '<p class="pie" data-r="pie"></p>' +
     '</div>';
 
   function r(n) { return raiz.querySelector('[data-r="' + n + '"]'); }
@@ -112,8 +118,107 @@
       card.appendChild(det);
     }
 
-    (f.pago || []).forEach(function (linea) { card.appendChild(cajaPago(linea)); });
+    var cobros = f.cobros || [];
+    var todoPagado = cobros.length && cobros.every(function (c) { return c.pagado; });
+    (f.pago || []).forEach(function (linea) {
+      // Si ya está todo pagado, alcanza con el tilde verde.
+      if (todoPagado && /✔ pagado/.test(linea)) return;
+      card.appendChild(cajaPago(linea));
+    });
+    if (cobros.length) card.appendChild(tildePago(f));
     return card;
+  }
+
+  function boton(clase, texto, alTocar) {
+    var b = el('button', clase, texto);
+    b.type = 'button';
+    b.disabled = !!guardando;
+    b.addEventListener('click', alTocar);
+    return b;
+  }
+
+  function suma(cobros) { return cobros.reduce(function (s, c) { return s + c.monto; }, 0); }
+
+  // El tilde de cada cliente: sin marcar -> elegir cómo pagó -> marcado (con "Deshacer").
+  function tildePago(f) {
+    var caja = el('div', 'cobro');
+    var pendientes = f.cobros.filter(function (c) { return !c.pagado; });
+    var deshacibles = f.cobros.filter(function (c) { return c.deshacer; });
+
+    if (guardando === f.id) {
+      caja.appendChild(el('div', 'guardando', 'Guardando en el Libro Diario…'));
+      return caja;
+    }
+
+    if (!pendientes.length) {
+      var hecho = el('div', 'hecho');
+      var como = METODOS.filter(function (m) {
+        return f.cobros.some(function (c) { return c.metodo === m[0]; });
+      }).map(function (m) { return m[1]; });
+      hecho.appendChild(el('span', '', '✅ Pagado' + (como.length ? ' · ' + como.join(' y ') : '')));
+      if (deshacibles.length) {
+        hecho.appendChild(boton('deshacer', 'Deshacer', function () {
+          if (window.confirm('¿Desmarcar el pago de ' + f.cliente + '?')) guardarPago(f, 'deshacer', deshacibles);
+        }));
+      }
+      caja.appendChild(hecho);
+    } else if (abierto !== f.id) {
+      var marcar = boton('tilde', '', function () { abierto = f.id; errorPago = null; renderListas(); });
+      marcar.appendChild(el('span', 'casilla'));
+      marcar.appendChild(el('span', '', 'Marcar como pagado'));
+      marcar.appendChild(el('b', '', plata(suma(pendientes))));
+      caja.appendChild(marcar);
+    } else {
+      var panel = el('div', 'elegir');
+      var nombres = pendientes.map(function (c) { return c.figura; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+      panel.appendChild(el('p', '', '¿Cómo pagó ' + nombres.join(' y ') + ' los ' + plata(suma(pendientes)) + '?'));
+      var opciones = el('div', 'metodos');
+      METODOS.forEach(function (m) {
+        var esperado = pendientes[0].metodo === m[0];
+        opciones.appendChild(boton(esperado ? 'metodo esperado' : 'metodo', m[1], function () {
+          guardarPago(f, 'pagar', pendientes, m[0]);
+        }));
+      });
+      panel.appendChild(opciones);
+      panel.appendChild(boton('cancelar', 'Cancelar', function () { abierto = null; renderListas(); }));
+      caja.appendChild(panel);
+    }
+
+    if (errorPago && errorPago.id === f.id) {
+      var aviso = el('div', 'pago aviso', '⚠️ ' + errorPago.texto);
+      aviso.setAttribute('role', 'alert');
+      caja.appendChild(aviso);
+    }
+    return caja;
+  }
+
+  function guardarPago(f, accion, cobros, metodo) {
+    if (guardando) return;
+    var dia = datos.dia;
+    guardando = f.id;
+    errorPago = null;
+    version++;
+    renderListas();
+
+    ctx.api('/api/panel/entregas/pago', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accion: accion, dia: dia, id: f.id, metodo: metodo || '',
+        filas: cobros.map(function (c) { return { fila: c.fila, monto: c.monto }; })
+      })
+    }).then(function (res) {
+      guardando = null;
+      abierto = null;
+      version++;
+      // Si mientras tanto se cambió de reparto, no se pisa lo que se está viendo.
+      if (datos && datos.dia === dia) { datos = res.datos; render(); }
+    }).catch(function (e) {
+      guardando = null;
+      if (e.vencida) return;
+      errorPago = { id: f.id, texto: e.message || 'Sin conexión. Probá de nuevo.' };
+      if (datos) renderListas();
+    });
   }
 
   function filtradas(filas) {
@@ -135,6 +240,15 @@
       grupos[k].sort(function (x, y) { return ((x.f.n === null ? 9999 : x.f.n) - (y.f.n === null ? 9999 : y.f.n)) || (x.i - y.i); });
       return { cajon: k, filas: grupos[k].map(function (o) { return o.f; }) };
     });
+  }
+
+  function renderListas() {
+    var det = r('fuera-wrap').querySelector('details');
+    var estabaAbierto = !!(det && det.open);
+    renderLista();
+    renderFuera();
+    det = r('fuera-wrap').querySelector('details');
+    if (det) det.open = estabaAbierto;
   }
 
   function renderLista() {
@@ -198,8 +312,10 @@
     r('v-empaquetar').setAttribute('aria-pressed', vista === 'empaquetar' ? 'true' : 'false');
     r('contenido').hidden = false;
     r('banner').hidden = true;
-    renderLista();
-    renderFuera();
+    r('pie').textContent = conCobros
+      ? 'El tilde de pagado se anota en el Libro Diario. Para cambiar otra cosa, editá la hoja en la planilla y tocá “Actualizar”.'
+      : 'Solo lectura: para cambiar algo, editá la hoja en la planilla y tocá “Actualizar”.';
+    renderListas();
   }
 
   function error(mensaje) {
@@ -227,7 +343,9 @@
 
   function cargar(auto) {
     if (cargando) return Promise.resolve();
-    if (auto && document.activeElement === r('buscar')) return Promise.resolve();
+    // No se refresca solo mientras se busca o se está marcando un pago.
+    if (auto && (document.activeElement === r('buscar') || abierto || guardando)) return Promise.resolve();
+    var alEmpezar = version;
     cargando = true;
     r('refresh').disabled = true;
 
@@ -243,7 +361,7 @@
         U.guardar('entregas_dia', r('dia').value);
         return ctx.api('/api/panel/entregas/data?dia=' + encodeURIComponent(r('dia').value));
       })
-      .then(function (d) { if (d) { datos = d; render(); } })
+      .then(function (d) { if (d && alEmpezar === version) { datos = d; render(); } })
       .catch(function (e) { if (!e.vencida) error(e.message || 'Sin conexión'); })
       .then(function () { cargando = false; if (raiz) r('refresh').disabled = false; });
   }
@@ -266,13 +384,13 @@
       if (guardada === 'entregar' || guardada === 'empaquetar') vista = guardada;
       r('v-entregar').addEventListener('click', function () { elegirVista('entregar'); });
       r('v-empaquetar').addEventListener('click', function () { elegirVista('empaquetar'); });
-      r('buscar').addEventListener('input', function () { if (datos) { renderLista(); renderFuera(); } });
+      r('buscar').addEventListener('input', function () { if (datos) renderListas(); });
       r('refresh').addEventListener('click', function () { cargar(false); });
-      r('dia').addEventListener('change', function () { datos = null; cargar(false); });
+      r('dia').addEventListener('change', function () { datos = null; abierto = null; errorPago = null; cargar(false); });
       document.addEventListener('visibilitychange', function () { if (!document.hidden && timer) cargar(true); });
     },
     mostrar: function () { cargar(false); iniciarRefresco(); },
     ocultar: detenerRefresco,
-    salir: function () { detenerRefresco(); datos = null; }
+    salir: function () { detenerRefresco(); datos = null; abierto = null; errorPago = null; }
   });
 })();

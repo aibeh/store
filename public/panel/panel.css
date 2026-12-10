@@ -150,6 +150,21 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-entregas .pago.junto { background: transparent; color: var(--muted); font-weight: 500; padding: 4px 0; font-size: 13px; }
 .t-entregas .modo-emp .pago { font-size: 13px; padding: 6px 10px; }
 .t-entregas .modo-emp .pago.cobrar .monto { font-size: 22px; }
+.t-entregas .cobro { display: flex; flex-direction: column; gap: 8px; }
+.t-entregas .cobro button { font-family: inherit; cursor: pointer; }
+.t-entregas .cobro button:disabled { opacity: .5; cursor: default; }
+.t-entregas .tilde { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; font-size: 16px; font-weight: 700; text-align: left; }
+.t-entregas .tilde .casilla { width: 24px; height: 24px; flex: none; border: 2px solid var(--ink); border-radius: 6px; }
+.t-entregas .tilde b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.t-entregas .elegir { border: 2px solid var(--ink); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.t-entregas .elegir p { margin: 0; font-weight: 700; font-size: 15px; }
+.t-entregas .metodos { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.t-entregas .metodo { min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: #f0ece5; color: var(--ink); font-size: 15px; font-weight: 700; }
+.t-entregas .metodo.esperado { background: var(--ink); border-color: var(--ink); color: #fff; }
+.t-entregas .cancelar, .t-entregas .deshacer { background: transparent; border: 0; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: underline; min-height: 40px; padding: 6px 10px; }
+.t-entregas .hecho { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 4px 12px; background: var(--ok-bg); color: var(--ok-ink); border-radius: 12px; font-weight: 800; }
+.t-entregas .hecho .deshacer { color: var(--ok-ink); }
+.t-entregas .guardando { padding: 12px; border-radius: 12px; background: #f0ece5; font-weight: 700; text-align: center; }
 .t-entregas details.fuera { margin-top: 28px; }
 .t-entregas details.fuera > summary { cursor: pointer; font-weight: 800; padding: 12px 14px; background: #ece6dc; border-radius: 12px; list-style: none; }
 .t-entregas details.fuera > summary::-webkit-details-marker { display: none; }
