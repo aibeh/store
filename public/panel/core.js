@@ -5,7 +5,7 @@
 (function () {
   var panel = /^\/admin/.test(location.pathname) ? 'admin' : 'equipo';
   var TITULOS = { admin: 'Admin AIBEH', equipo: 'Equipo AIBEH' };
-  var ORDEN = ['entregas', 'caja', 'cocina', 'organizacion', 'clientes', 'crm']; // orden de las pestañas
+  var ORDEN = ['entregas', 'caja', 'gastos', 'cocina', 'organizacion', 'horarios', 'clientes', 'crm']; // orden del menú
 
   var registro = {};   // id -> módulo
   var visibles = [];   // pestañas del rol actual

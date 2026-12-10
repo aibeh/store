@@ -4,6 +4,13 @@ interface EntregasResponse {
   [key: string]: unknown;
 }
 
+// El script viejo contesta "accion no soportada" cuando todavía no se pegó el código nuevo.
+function motivo(error: string | undefined, porDefecto: string): string {
+  if (error === "accion no soportada") return "Falta actualizar el script en la planilla.";
+
+  return error || porDefecto;
+}
+
 // Habla con el Apps Script de entregas (la planilla). Solo corre del lado del servidor.
 export async function callEntregas(params: Record<string, string>): Promise<EntregasResponse> {
   if (!process.env.ENTREGAS_URL || !process.env.ENTREGAS_TOKEN) {
@@ -23,7 +30,7 @@ export async function callEntregas(params: Record<string, string>): Promise<Entr
 
   const data = (await response.json()) as EntregasResponse;
 
-  if (!data.ok) throw new Error(data.error || "Error al leer la planilla.");
+  if (!data.ok) throw new Error(motivo(data.error, "Error al leer la planilla."));
 
   return data;
 }
@@ -46,7 +53,7 @@ export async function postEntregas(body: Record<string, unknown>): Promise<Entre
 
   const data = (await response.json()) as EntregasResponse;
 
-  if (!data.ok) throw new Error(data.error || "No se pudo guardar en la planilla.");
+  if (!data.ok) throw new Error(motivo(data.error, "No se pudo guardar en la planilla."));
 
   return data;
 }

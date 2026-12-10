@@ -376,3 +376,56 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-orga .precio input { width: 100%; }
 .t-orga .precio .secundario { margin-top: 0; padding: 6px 12px; }
 .t-orga .precio .aviso { grid-column: 1 / -1; font-size: 13px; font-weight: 700; }
+
+/* ═════════ Pestañas GASTOS y HORARIOS ═════════ */
+.t-gastos, .t-horarios { max-width: 560px; margin: 0 auto; }
+:is(.t-gastos, .t-horarios) h2 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 28px; letter-spacing: .03em; margin: 14px 0 8px; }
+:is(.t-gastos, .t-horarios) h3 { margin: 0; font-size: 18px; }
+:is(.t-gastos, .t-horarios) .ficha { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.t-gastos .ficha h2 { margin: 0; }
+:is(.t-gastos, .t-horarios) label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); min-width: 0; }
+:is(.t-gastos, .t-horarios) :is(input, select) { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 17px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+:is(.t-gastos, .t-horarios) .dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+:is(.t-gastos, .t-horarios) .primary { margin-top: 2px; }
+:is(.t-gastos, .t-horarios) .msg { margin: 0; font-weight: 600; }
+:is(.t-gastos, .t-horarios) .msg:empty { display: none; }
+.t-gastos .vista-previa { margin: -4px 0 0; font-weight: 700; color: var(--brand-dark); }
+.t-gastos .vista-previa:empty { display: none; }
+:is(.t-gastos, .t-horarios) .total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 0 10px; font-weight: 700; }
+:is(.t-gastos, .t-horarios) .total b { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 34px; line-height: 1; white-space: nowrap; }
+.t-gastos .gasto, .t-horarios .turno { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+:is(.t-gastos, .t-horarios) .que { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+:is(.t-gastos, .t-horarios) .que span { font-size: 14px; color: var(--muted); }
+.t-gastos .monto, .t-horarios .horas { font-weight: 800; white-space: nowrap; text-align: right; }
+.t-gastos .gasto small { grid-column: 1 / -1; color: var(--muted); }
+.t-gastos .borrar { grid-column: 2; justify-self: end; }
+:is(.t-gastos, .t-horarios) :is(.borrar, .texto) { background: transparent; border: 0; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: underline; min-height: 36px; padding: 4px 6px; cursor: pointer; }
+.t-horarios .vistas { display: grid; grid-template-columns: 1fr 1fr; background: #ece6dc; border-radius: 14px; padding: 4px; gap: 4px; margin-top: 8px; }
+.t-horarios .vistas button { border: 0; background: transparent; padding: 12px 10px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 46px; }
+.t-horarios .vistas button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.t-horarios .nombres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.t-horarios .nombres button { min-height: 56px; border-radius: 14px; border: 2px solid var(--line); background: #fff; font-size: 19px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.t-horarios .nombres button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.t-horarios .semanas { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; align-items: center; margin-top: 16px; }
+.t-horarios .flecha { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 26px; cursor: pointer; }
+.t-horarios .flecha:disabled { opacity: .35; cursor: default; }
+.t-horarios .rango { display: flex; flex-direction: column; text-align: center; }
+.t-horarios .rango span { font-size: 14px; color: var(--muted); }
+.t-horarios .turno.abierto { background: #fff8e1; border-color: #f2dc9b; }
+.t-horarios .turno .acciones, .t-horarios .turno .pagado { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.t-horarios .pagado { color: var(--ok); font-weight: 700; }
+.t-horarios .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.t-horarios .persona { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.t-horarios .persona .cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.t-horarios .persona .cab h3 { font-size: 22px; }
+.t-horarios .persona .cab span { color: var(--muted); font-size: 14px; font-weight: 600; }
+.t-horarios .valor { display: flex; gap: 8px; align-items: flex-end; }
+.t-horarios .valor label { flex: 1; }
+.t-horarios .debe { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #fff1e6; color: #b43d00; border: 1px solid #f8c9a3; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.t-horarios .debe b { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 32px; line-height: 1; }
+.t-horarios .confirmar { border: 2px solid var(--ink); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.t-horarios .confirmar p { margin: 0; font-weight: 700; font-size: 15px; }
+.t-horarios .hecho { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 4px 12px; background: #e9f7ee; color: #0b6b3a; border-radius: 12px; font-weight: 800; }
+.t-horarios .hecho .texto { color: #0b6b3a; }
+.t-horarios .ojo { margin: 0; font-size: 14px; font-weight: 600; color: #8a5a00; }
+.t-horarios .atraso { text-align: left; color: var(--brand-dark); }

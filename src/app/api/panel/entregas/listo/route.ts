@@ -29,9 +29,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ok: true}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
-    let message = error instanceof Error ? error.message : "No se pudo guardar en la planilla.";
-
-    if (message === "accion no soportada") message = "Falta actualizar el script en la planilla.";
+    const message = error instanceof Error ? error.message : "No se pudo guardar en la planilla.";
 
     return NextResponse.json({error: message}, {status: 502});
   }
