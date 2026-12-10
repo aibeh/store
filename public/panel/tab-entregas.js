@@ -1,6 +1,6 @@
 /* Pestaña ENTREGAS: el reparto (orden de la ruta) y el empaquetado (por cajón).
-   Lee las hojas "Entregas {día}" de la planilla. Lo único que escribe es el
-   tilde de "pagado" (solo administración), que se anota en el Libro Diario.
+   Lee las hojas "Entregas {día}" de la planilla. Lo único que escribe es
+   "Pagó" / "No pagó" (solo administración), que se anota en el Libro Diario.
    Al personal el servidor le quita los cobros: acá solo se muestra lo que llegue. */
 (function () {
   var REFRESH_MS = 60000;
@@ -8,7 +8,7 @@
 
   var raiz, ctx;
   var datos = null, vista = 'entregar', timer = null, cargando = false;
-  // Tilde de pagado: tarjeta abierta, tarjeta que se está guardando y su último error.
+  // Pagó / No pagó: tarjeta abierta, tarjeta que se está guardando y su último error.
   var abierto = null, guardando = null, errorPago = null;
   // Cambia cada vez que se guarda un pago, para descartar lecturas viejas que lleguen tarde.
   var version = 0;
@@ -24,7 +24,7 @@
     '<div data-r="contenido" hidden>' +
       '<div class="kpis" data-r="kpis">' +
         '<div class="kpi"><div class="t">Entregas</div><div class="v" data-r="k-entregas">0</div></div>' +
-        '<div class="kpi cobrar" data-r="k-cobrar"><div class="t">Efectivo a cobrar</div><div class="v" data-r="k-efectivo">$0</div></div>' +
+        '<div class="kpi cobrar" data-r="k-cobrar"><div class="t">Efectivo a cobrar</div><div class="v" data-r="k-efectivo">$0</div><div class="debe" data-r="k-debe" hidden></div></div>' +
         '<div class="kpi"><div class="t">Cajones</div><div class="v" data-r="k-cajones">0</div></div>' +
       '</div>' +
       '<div class="barra">' +
@@ -56,6 +56,7 @@
       return c;
     }
     if (/^Se cobra junto/i.test(linea)) return el('div', 'pago junto', linea);
+    if (/^NO PAGÓ/.test(linea)) return el('div', 'pago aviso', linea);
     if (/pagado/i.test(linea)) return el('div', 'pago pagado', linea);
     if (/pendiente/i.test(linea)) return el('div', 'pago pend', linea);
     if (/revisar/i.test(linea)) return el('div', 'pago aviso', linea);
@@ -120,9 +121,11 @@
 
     var cobros = f.cobros || [];
     var todoPagado = cobros.length && cobros.every(function (c) { return c.pagado; });
+    var todoMarcado = cobros.length && cobros.every(function (c) { return c.pagado || c.noPago; });
     (f.pago || []).forEach(function (linea) {
-      // Si ya está todo pagado, alcanza con el tilde verde.
+      // Si ya está marcado, alcanza con el cartel verde o rojo.
       if (todoPagado && /✔ pagado/.test(linea)) return;
+      if (todoMarcado && /^NO PAGÓ/.test(linea)) return;
       card.appendChild(cajaPago(linea));
     });
     if (cobros.length) card.appendChild(tildePago(f));
@@ -139,11 +142,21 @@
 
   function suma(cobros) { return cobros.reduce(function (s, c) { return s + c.monto; }, 0); }
 
-  // El tilde de cada cliente: sin marcar -> elegir cómo pagó -> marcado (con "Deshacer").
+  function botonDeshacer(f, cobros) {
+    return boton('deshacer', 'Deshacer', function () {
+      if (window.confirm('¿Desmarcar lo anotado de ' + f.cliente + '?')) guardarPago(f, 'deshacer', cobros);
+    });
+  }
+
+  function botonPago(f, clase, texto) {
+    return boton(clase, texto, function () { abierto = f.id; errorPago = null; renderListas(); });
+  }
+
+  // Cada cliente: "Pagó" (y cómo) o "No pagó". Lo marcado se puede deshacer.
   function tildePago(f) {
     var caja = el('div', 'cobro');
     var pendientes = f.cobros.filter(function (c) { return !c.pagado; });
-    var deshacibles = f.cobros.filter(function (c) { return c.deshacer; });
+    var sinMarcar = pendientes.filter(function (c) { return !c.noPago; });
 
     if (guardando === f.id) {
       caja.appendChild(el('div', 'guardando', 'Guardando en el Libro Diario…'));
@@ -156,18 +169,25 @@
         return f.cobros.some(function (c) { return c.metodo === m[0]; });
       }).map(function (m) { return m[1]; });
       hecho.appendChild(el('span', '', '✅ Pagado' + (como.length ? ' · ' + como.join(' y ') : '')));
-      if (deshacibles.length) {
-        hecho.appendChild(boton('deshacer', 'Deshacer', function () {
-          if (window.confirm('¿Desmarcar el pago de ' + f.cliente + '?')) guardarPago(f, 'deshacer', deshacibles);
-        }));
-      }
+      var pagados = f.cobros.filter(function (c) { return c.deshacer; });
+      if (pagados.length) hecho.appendChild(botonDeshacer(f, pagados));
       caja.appendChild(hecho);
+    } else if (abierto !== f.id && !sinMarcar.length) {
+      var debe = el('div', 'hecho no');
+      debe.appendChild(el('span', '', '❌ No pagó · debe ' + plata(suma(pendientes))));
+      var anotados = pendientes.filter(function (c) { return c.deshacer; });
+      if (anotados.length) debe.appendChild(botonDeshacer(f, anotados));
+      caja.appendChild(debe);
+      caja.appendChild(botonPago(f, 'si', 'Ya me pagó'));
     } else if (abierto !== f.id) {
-      var marcar = boton('tilde', '', function () { abierto = f.id; errorPago = null; renderListas(); });
-      marcar.appendChild(el('span', 'casilla'));
-      marcar.appendChild(el('span', '', 'Marcar como pagado'));
-      marcar.appendChild(el('b', '', plata(suma(pendientes))));
-      caja.appendChild(marcar);
+      var botones = el('div', 'botones');
+      botones.appendChild(botonPago(f, 'si', '✅ Pagó'));
+      botones.appendChild(boton('no', '❌ No pagó', function () {
+        if (window.confirm('¿Anotar que ' + f.cliente + ' NO pagó ' + plata(suma(sinMarcar)) + '?')) {
+          guardarPago(f, 'no_pago', sinMarcar);
+        }
+      }));
+      caja.appendChild(botones);
     } else {
       var panel = el('div', 'elegir');
       var nombres = pendientes.map(function (c) { return c.figura; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
@@ -304,6 +324,11 @@
     r('k-cobrar').hidden = !conCobros;
     r('kpis').classList.toggle('sin-cobro', !conCobros);
     if (conCobros) r('k-efectivo').textContent = plata(datos.totales.efectivo);
+    var deben = datos.paradas.concat(datos.fuera).reduce(function (s, f) {
+      return s + suma((f.cobros || []).filter(function (c) { return c.noPago; }));
+    }, 0);
+    r('k-debe').hidden = !deben;
+    r('k-debe').textContent = 'Quedaron debiendo ' + plata(deben);
 
     var cajones = {};
     datos.paradas.forEach(function (f) { if (f.cajon) cajones[f.cajon] = true; });
@@ -313,7 +338,7 @@
     r('contenido').hidden = false;
     r('banner').hidden = true;
     r('pie').textContent = conCobros
-      ? 'El tilde de pagado se anota en el Libro Diario. Para cambiar otra cosa, editá la hoja en la planilla y tocá “Actualizar”.'
+      ? '“Pagó” y “No pagó” se anotan en el Libro Diario. Para cambiar otra cosa, editá la hoja en la planilla y tocá “Actualizar”.'
       : 'Solo lectura: para cambiar algo, editá la hoja en la planilla y tocá “Actualizar”.';
     renderListas();
   }

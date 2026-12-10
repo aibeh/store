@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 const METODOS = ["efectivo", "transferencia", "cuenta_dni"];
 
-// Marca (o desmarca) un pago en el Libro Diario. Solo administración.
+// Anota en el Libro Diario si un cliente pagó o no pagó (o lo desmarca). Solo administración.
 export async function POST(request: NextRequest) {
   const rol = rolDe(request);
 
@@ -30,8 +30,12 @@ export async function POST(request: NextRequest) {
     monto: Number((f as {monto?: unknown} | null)?.monto),
   }));
 
+  const accionValida =
+    accion === "deshacer" ||
+    accion === "no_pago" ||
+    (accion === "pagar" && METODOS.includes(metodo));
   const valido =
-    (accion === "deshacer" || (accion === "pagar" && METODOS.includes(metodo))) &&
+    accionValida &&
     dia &&
     id &&
     filas.length > 0 &&
