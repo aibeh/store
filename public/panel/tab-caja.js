@@ -163,7 +163,9 @@
       chips(porCategoria(todos));
       filas = filtrar(todos, function (g) { return g.descripcion + ' ' + g.categoria + ' ' + g.obs; });
       filas.forEach(function (g) {
-        var detalle = [deSemana(g), g.descripcion ? g.categoria : '', g.obs].filter(Boolean).join(' · ');
+        // En la planilla la columna J a veces tiene un acumulado: solo se muestra si es texto.
+        var obs = /^[\d.,$\s-]*$/.test(g.obs) ? '' : g.obs;
+        var detalle = [deSemana(g), g.descripcion ? g.categoria : '', obs].filter(Boolean).join(' · ');
         cont.appendChild(ficha(g.descripcion || g.categoria, detalle, g.monto));
       });
     } else {
