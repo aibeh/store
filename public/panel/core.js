@@ -1,4 +1,4 @@
-/* Marco del panel interno: login por PIN, cabecera, pestañas y sesión.
+/* Marco del panel interno: login por PIN, cabecera, menú de secciones y sesión.
    Cada pestaña es un módulo en su propio archivo (tab-*.js) que se registra con
    Panel.registrar({...}). Para sumar una pestaña nueva: crear su archivo, agregarlo
    en panel.html y sumar su id en ORDEN. */
@@ -59,7 +59,14 @@
     mostrarPantalla('login');
   }
 
+  function abrirMenu(si) {
+    $('tabs').hidden = !si;
+    $('menu-fondo').hidden = !si;
+    $('menu-btn').setAttribute('aria-expanded', si ? 'true' : 'false');
+  }
+
   function cerrarSesionLocal(mensaje) {
+    abrirMenu(false);
     visibles.forEach(function (id) { var m = registro[id]; if (m.ocultar) m.ocultar(); if (m.salir) m.salir(); });
     montadas = {}; activa = null; rol = null;
     $('contenido').textContent = '';
@@ -75,7 +82,12 @@
     var m = registro[id];
     if (!montadas[id]) { montadas[id] = true; m.montar(cont, { rol: rol, panel: panel, api: api, util: util }); }
     if (m.mostrar) m.mostrar();
-    Array.prototype.forEach.call($('tabs').children, function (b) { b.setAttribute('aria-selected', b.dataset.id === id ? 'true' : 'false'); });
+    Array.prototype.forEach.call($('tabs').children, function (b) {
+      if (b.dataset.id === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('sub').textContent = m.icono + ' ' + m.titulo;
+    abrirMenu(false);
+    window.scrollTo(0, 0);
     guardar('tab', id);
     try { history.replaceState(null, '', '#' + id); } catch (e) {}
   }
@@ -83,7 +95,6 @@
   function entrar(rolNuevo) {
     rol = rolNuevo;
     $('brand').textContent = TITULOS[panel];
-    $('sub').textContent = panel === 'equipo' && rol === 'admin' ? 'Vista del equipo · entraste como admin' : (panel === 'admin' ? 'Administración' : 'Personal');
     document.title = TITULOS[panel];
 
     visibles = ORDEN.filter(function (id) { return registro[id] && registro[id].roles.indexOf(rol) >= 0; });
@@ -92,7 +103,7 @@
     visibles.forEach(function (id) {
       var m = registro[id];
       var b = el('button', '', m.icono + ' ' + m.titulo);
-      b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'tab');
+      b.type = 'button'; b.dataset.id = id;
       b.addEventListener('click', function () { abrir(id); });
       barra.appendChild(b);
       var c = el('section', 'tab-panel'); c.id = 'tab-' + id; c.hidden = true;
@@ -135,6 +146,10 @@
       .catch(function () { msg.textContent = 'Sin conexión. Probá de nuevo.'; })
       .then(function () { btn.disabled = false; btn.textContent = 'Entrar'; });
   });
+
+  $('menu-btn').addEventListener('click', function () { abrirMenu($('tabs').hidden); });
+  $('menu-fondo').addEventListener('click', function () { abrirMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') abrirMenu(false); });
 
   $('logout').addEventListener('click', function () {
     fetch('/api/panel/logout', { method: 'POST', credentials: 'same-origin' }).then(function () {

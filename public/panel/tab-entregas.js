@@ -1,6 +1,7 @@
 /* Pestaña ENTREGAS: el reparto (orden de la ruta) y el empaquetado (por cajón).
-   Lee las hojas "Entregas {día}" de la planilla. Lo único que escribe es
-   "Pagó" / "No pagó" (solo administración), que se anota en el Libro Diario.
+   Lee las hojas "Entregas {día}" de la planilla. Escribe dos cosas:
+   "Listo" / "No listo" al empaquetar, y "Pagó" / "No pagó" al entregar (solo
+   administración), que se anota en el Libro Diario.
    Al personal el servidor le quita los cobros: acá solo se muestra lo que llegue. */
 (function () {
   var REFRESH_MS = 60000;
@@ -10,7 +11,9 @@
   var datos = null, vista = 'entregar', timer = null, cargando = false;
   // Pagó / No pagó: tarjeta abierta, tarjeta que se está guardando y su último error.
   var abierto = null, guardando = null, errorPago = null;
-  // Cambia cada vez que se guarda un pago, para descartar lecturas viejas que lleguen tarde.
+  // "Listo" que todavía se están guardando ("día|id" -> valor) y los errores por pedido.
+  var marcando = {}, erroresListo = {};
+  // Cambia cada vez que se guarda algo, para descartar lecturas viejas que lleguen tarde.
   var version = 0;
   var METODOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['cuenta_dni', 'Cuenta DNI']];
 
@@ -34,7 +37,7 @@
         '</div>' +
         '<input class="buscar" data-r="buscar" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" autocomplete="off">' +
       '</div>' +
-      '<div data-r="lista"></div><div data-r="fuera-wrap"></div>' +
+      '<div data-r="lista"></div><div data-r="fuera-wrap"></div><div data-r="hechos-wrap"></div>' +
       '<p class="pie" data-r="pie"></p>' +
     '</div>';
 
@@ -119,6 +122,12 @@
       card.appendChild(det);
     }
 
+    // Al empaquetar no se muestra nada de cobros: solo "Listo" / "No listo".
+    if (modo === 'empaquetar') {
+      card.appendChild(botonListo(f));
+      return card;
+    }
+
     var cobros = f.cobros || [];
     var todoPagado = cobros.length && cobros.every(function (c) { return c.pagado; });
     var todoMarcado = cobros.length && cobros.every(function (c) { return c.pagado || c.noPago; });
@@ -138,6 +147,61 @@
     b.disabled = !!guardando;
     b.addEventListener('click', alTocar);
     return b;
+  }
+
+  function botonListo(f) {
+    var caja = el('div', 'empaque');
+    var b = el('button', f.listo ? 'btn-nolisto' : 'btn-listo', f.listo ? '↩️ No listo' : '✅ Listo');
+    b.type = 'button';
+    b.disabled = (datos.dia + '|' + f.id) in marcando;
+    b.addEventListener('click', function () { marcarListo(f, !f.listo); });
+    caja.appendChild(b);
+    if (erroresListo[datos.dia + '|' + f.id]) {
+      var aviso = el('div', 'pago aviso', '⚠️ ' + erroresListo[datos.dia + '|' + f.id]);
+      aviso.setAttribute('role', 'alert');
+      caja.appendChild(aviso);
+    }
+    return caja;
+  }
+
+  function todas(d) { return d.paradas.concat(d.fuera); }
+
+  function ponerListo(id, valor) {
+    todas(datos).forEach(function (f) { if (f.id === id) f.listo = valor; });
+  }
+
+  // Lo que se está guardando manda sobre lo que llegue de la planilla.
+  function aplicarMarcas(d) {
+    todas(d).forEach(function (f) { var k = d.dia + '|' + f.id; if (k in marcando) f.listo = marcando[k]; });
+    return d;
+  }
+
+  // El pedido se mueve al instante; si no se puede guardar, vuelve y avisa.
+  function marcarListo(f, valor) {
+    var dia = datos.dia, id = f.id, k = dia + '|' + id;
+    if (k in marcando) return;
+    marcando[k] = valor;
+    delete erroresListo[k];
+    version++;
+    ponerListo(id, valor);
+    renderListas();
+
+    ctx.api('/api/panel/entregas/listo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dia: dia, id: id, listo: valor })
+    }).then(function () {
+      delete marcando[k];
+      version++;
+      if (datos && datos.dia === dia) { ponerListo(id, valor); renderListas(); }
+    }).catch(function (e) {
+      delete marcando[k];
+      version++;
+      if (e.vencida) return;
+      erroresListo[k] = 'No se guardó: ' + (e.message || 'sin conexión') + '.';
+      erroresListo[k] = erroresListo[k].replace(/\.\.$/, '.');
+      if (datos && datos.dia === dia) { ponerListo(id, !valor); renderListas(); }
+    });
   }
 
   function suma(cobros) { return cobros.reduce(function (s, c) { return s + c.monto; }, 0); }
@@ -232,7 +296,7 @@
       abierto = null;
       version++;
       // Si mientras tanto se cambió de reparto, no se pisa lo que se está viendo.
-      if (datos && datos.dia === dia) { datos = res.datos; render(); }
+      if (datos && datos.dia === dia) { datos = aplicarMarcas(res.datos); render(); }
     }).catch(function (e) {
       guardando = null;
       if (e.vencida) return;
@@ -263,55 +327,98 @@
   }
 
   function renderListas() {
-    var det = r('fuera-wrap').querySelector('details');
-    var estabaAbierto = !!(det && det.open);
+    var abiertos = {};
+    ['fuera-wrap', 'hechos-wrap'].forEach(function (n) {
+      var det = r(n).querySelector('details');
+      abiertos[n] = !!(det && det.open);
+    });
     renderLista();
     renderFuera();
-    det = r('fuera-wrap').querySelector('details');
-    if (det) det.open = estabaAbierto;
+    renderHechos();
+    ['fuera-wrap', 'hechos-wrap'].forEach(function (n) {
+      var det = r(n).querySelector('details');
+      if (det && abiertos[n]) det.open = true;
+    });
   }
+
+  function grilla(filas, modo) {
+    var g = el('div', 'grid');
+    filas.forEach(function (f) { g.appendChild(tarjeta(f, modo)); });
+    return g;
+  }
+
+  function pedidos(n) { return n + (n === 1 ? ' pedido' : ' pedidos'); }
 
   function renderLista() {
     var cont = r('lista');
     cont.textContent = '';
     var filas = filtradas(datos.paradas);
+    var buscando = !!r('buscar').value.trim();
 
-    if (!filas.length) {
-      cont.appendChild(el('div', 'vacio', datos.paradas.length ? 'Ningún cliente coincide con la búsqueda.' : 'Esta hoja todavía no tiene paradas.'));
+    if (!datos.paradas.length) {
+      cont.appendChild(el('div', 'vacio', 'Esta hoja todavía no tiene paradas.'));
       return;
     }
 
     if (vista === 'entregar') {
+      if (!filas.length) {
+        cont.appendChild(el('div', 'vacio', 'Ningún cliente coincide con la búsqueda.'));
+        return;
+      }
       var orden = filas.map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
         return ((a.f.n === null ? 9999 : a.f.n) - (b.f.n === null ? 9999 : b.f.n)) || (a.i - b.i);
       });
-      var g = el('div', 'grid');
-      orden.forEach(function (o) { g.appendChild(tarjeta(o.f, 'entregar')); });
-      cont.appendChild(g);
+      cont.appendChild(grilla(orden.map(function (o) { return o.f; }), 'entregar'));
       return;
     }
 
-    agrupadoPorCajon(filas).forEach(function (grupo, idx) {
+    // Empaquetar: arriba solo lo que falta.
+    var empacables = todas(datos).filter(function (f) { return !f.sinPedido; });
+    var hechos = empacables.filter(function (f) { return f.listo; }).length;
+    cont.appendChild(el('p', 'avance', hechos + ' de ' + pedidos(empacables.length) + (hechos === 1 ? ' empaquetado' : ' empaquetados')));
+
+    var faltan = filas.filter(function (f) { return !f.listo; });
+    if (!faltan.length) {
+      cont.appendChild(el('div', 'vacio', buscando
+        ? 'Ningún pedido sin empaquetar coincide con la búsqueda.'
+        : '🎉 Todo lo de esta ruta está empaquetado.'));
+      return;
+    }
+
+    agrupadoPorCajon(faltan).forEach(function (grupo, idx) {
       var cab = el('div', 'grupo' + (idx === 0 ? ' primero' : ''));
       cab.appendChild(el('h2', '', grupo.cajon ? 'Cajón ' + grupo.cajon : 'Sin cajón asignado'));
       var viandas = grupo.filas.reduce(function (s, f) { return s + totalViandas(f); }, 0);
-      cab.appendChild(el('span', '', grupo.filas.length + (grupo.filas.length === 1 ? ' pedido' : ' pedidos') + ' · ' + viandas + ' viandas'));
+      cab.appendChild(el('span', '', pedidos(grupo.filas.length) + ' · ' + viandas + ' viandas'));
       cont.appendChild(cab);
-      var g = el('div', 'grid');
-      grupo.filas.forEach(function (f) { g.appendChild(tarjeta(f, 'empaquetar')); });
-      cont.appendChild(g);
+      cont.appendChild(grilla(grupo.filas, 'empaquetar'));
     });
+  }
+
+  function desplegable(clase, titulo, filas, modo) {
+    var det = el('details', clase);
+    det.appendChild(el('summary', '', titulo + ' (' + filas.length + ')'));
+    det.appendChild(grilla(filas, modo));
+    return det;
   }
 
   function renderFuera() {
     var wrap = r('fuera-wrap');
     wrap.textContent = '';
-    if (!datos.fuera.length) return;
-    var det = el('details', 'fuera');
-    det.appendChild(el('summary', '', 'Pedidos de la semana que no están en esta ruta (' + datos.fuera.length + ')'));
-    var g = el('div', 'grid');
-    filtradas(datos.fuera).forEach(function (f) { g.appendChild(tarjeta(f, 'empaquetar')); });
-    det.appendChild(g);
+    var filas = filtradas(datos.fuera).filter(function (f) { return vista === 'entregar' || !f.listo; });
+    if (!filas.length) return;
+    wrap.appendChild(desplegable('fuera', 'Pedidos de la semana que no están en esta ruta', filas, vista));
+  }
+
+  function renderHechos() {
+    var wrap = r('hechos-wrap');
+    wrap.textContent = '';
+    if (vista !== 'empaquetar') return;
+    var filas = filtradas(todas(datos)).filter(function (f) { return f.listo && !f.sinPedido; });
+    if (!filas.length) return;
+    var det = desplegable('fuera hechos', '✅ Empaquetados', filas, 'empaquetar');
+    // Si se está buscando a alguien, se abre solo para que aparezca.
+    if (r('buscar').value.trim()) det.open = true;
     wrap.appendChild(det);
   }
 
@@ -321,8 +428,9 @@
 
     // Sin importe de efectivo (personal): no se muestra la tarjeta de cobros.
     var conCobros = datos.totales.efectivo !== undefined && datos.totales.efectivo !== null;
-    r('k-cobrar').hidden = !conCobros;
-    r('kpis').classList.toggle('sin-cobro', !conCobros);
+    var verCobros = conCobros && vista === 'entregar';
+    r('k-cobrar').hidden = !verCobros;
+    r('kpis').classList.toggle('sin-cobro', !verCobros);
     if (conCobros) r('k-efectivo').textContent = plata(datos.totales.efectivo);
     var deben = datos.paradas.concat(datos.fuera).reduce(function (s, f) {
       return s + suma((f.cobros || []).filter(function (c) { return c.noPago; }));
@@ -337,9 +445,9 @@
     r('v-empaquetar').setAttribute('aria-pressed', vista === 'empaquetar' ? 'true' : 'false');
     r('contenido').hidden = false;
     r('banner').hidden = true;
-    r('pie').textContent = conCobros
-      ? '“Pagó” y “No pagó” se anotan en el Libro Diario. Para cambiar otra cosa, editá la hoja en la planilla y tocá “Actualizar”.'
-      : 'Solo lectura: para cambiar algo, editá la hoja en la planilla y tocá “Actualizar”.';
+    var pie = vista === 'empaquetar' ? '“Listo” se guarda en la planilla y lo ven todos.'
+      : (conCobros ? '“Pagó” y “No pagó” se anotan en el Libro Diario.' : '');
+    r('pie').textContent = (pie ? pie + ' ' : '') + 'Para cambiar otra cosa, editá la hoja en la planilla y tocá “Actualizar”.';
     renderListas();
   }
 
@@ -386,9 +494,19 @@
         U.guardar('entregas_dia', r('dia').value);
         return ctx.api('/api/panel/entregas/data?dia=' + encodeURIComponent(r('dia').value));
       })
-      .then(function (d) { if (d && alEmpezar === version) { datos = d; render(); } })
-      .catch(function (e) { if (!e.vencida) error(e.message || 'Sin conexión'); })
-      .then(function () { cargando = false; if (raiz) r('refresh').disabled = false; });
+      .then(function (d) {
+        if (!d) return false;
+        if (alEmpezar !== version) return !datos; // llegó tarde; si no hay nada en pantalla, se pide de nuevo
+        datos = aplicarMarcas(d);
+        render();
+        return false;
+      })
+      .catch(function (e) { if (!e.vencida) error(e.message || 'Sin conexión'); return false; })
+      .then(function (repetir) {
+        cargando = false;
+        if (raiz) r('refresh').disabled = false;
+        if (repetir === true) cargar(false);
+      });
   }
 
   function iniciarRefresco() {
@@ -416,6 +534,6 @@
     },
     mostrar: function () { cargar(false); iniciarRefresco(); },
     ocultar: detenerRefresco,
-    salir: function () { detenerRefresco(); datos = null; abierto = null; errorPago = null; }
+    salir: function () { detenerRefresco(); datos = null; abierto = null; errorPago = null; marcando = {}; erroresListo = {}; }
   });
 })();

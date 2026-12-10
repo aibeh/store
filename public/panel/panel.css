@@ -37,11 +37,17 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .sub { font-size: 13px; opacity: .95; font-weight: 500; }
 .link-btn { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 14px; font-weight: 600; min-height: 40px; cursor: pointer; }
 .link-btn:active { background: rgba(255,255,255,.3); }
-.tabs { display: flex; gap: 6px; max-width: 1120px; margin: 0 auto; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; }
-.tabs::-webkit-scrollbar { display: none; }
-.tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 10px 18px; font-size: 15px; font-weight: 700; min-height: 44px; cursor: pointer; white-space: nowrap; }
-.tabs button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-.tab-panel { padding-top: 4px; }
+.top { position: relative; z-index: 2; }
+.top-in .titulo { flex: 1; min-width: 0; }
+.menu-btn { flex: 0 0 auto; width: 46px; height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: rgba(255,255,255,.18); border: 0; border-radius: 12px; cursor: pointer; }
+.menu-btn span { width: 22px; height: 3px; border-radius: 2px; background: #fff; }
+.menu-btn[aria-expanded="true"] { background: rgba(255,255,255,.35); }
+.menu-fondo { position: fixed; inset: 0; z-index: 1; background: rgba(31,27,22,.35); }
+.menu { position: absolute; z-index: 3; top: calc(100% + 6px); left: max(10px, calc((100% - 1120px) / 2)); width: 270px; max-width: calc(100% - 20px); max-height: calc(100vh - 100px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
+.menu button { border: 0; background: transparent; color: var(--ink); border-radius: 10px; padding: 12px 14px; font-size: 17px; font-weight: 700; min-height: 50px; text-align: left; cursor: pointer; }
+.menu button:hover { background: #f0ece5; }
+.menu button[aria-current="page"] { background: var(--ink); color: #fff; }
+.tab-panel { padding-top: 10px; }
 
 /* ---- piezas comunes de cada pestaña ---- */
 .barra-estado { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; color: var(--muted); font-size: 14px; }
@@ -148,8 +154,12 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-entregas .pago.pend { background: var(--pend-bg); color: var(--pend-ink); }
 .t-entregas .pago.aviso { background: var(--warn-bg); color: var(--warn-ink); }
 .t-entregas .pago.junto { background: transparent; color: var(--muted); font-weight: 500; padding: 4px 0; font-size: 13px; }
-.t-entregas .modo-emp .pago { font-size: 13px; padding: 6px 10px; }
-.t-entregas .modo-emp .pago.cobrar .monto { font-size: 22px; }
+.t-entregas .avance { margin: 0 0 10px; font-weight: 700; font-size: 15px; color: var(--muted); }
+.t-entregas .empaque { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.t-entregas .empaque button { min-height: 52px; border-radius: 12px; font-size: 17px; font-weight: 800; cursor: pointer; }
+.t-entregas .empaque button:disabled { opacity: .5; cursor: default; }
+.t-entregas .btn-listo { background: var(--ok-ink); border: 2px solid var(--ok-ink); color: #fff; }
+.t-entregas .btn-nolisto { background: #fff; border: 2px solid var(--line); color: var(--muted); }
 .t-entregas .cobro { display: flex; flex-direction: column; gap: 8px; }
 .t-entregas .cobro button { font-family: inherit; cursor: pointer; }
 .t-entregas .cobro button:disabled { opacity: .5; cursor: default; }

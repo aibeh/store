@@ -28,14 +28,16 @@
     <div class="cabecera">
       <header class="top">
         <div class="top-in">
-          <div>
+          <button class="menu-btn" id="menu-btn" type="button" aria-label="Menú" aria-expanded="false" aria-controls="tabs"><span></span><span></span><span></span></button>
+          <div class="titulo">
             <div class="brand" id="brand">AIBEH</div>
             <div class="sub" id="sub">&nbsp;</div>
           </div>
           <button class="link-btn" id="logout" type="button">Salir</button>
         </div>
       </header>
-      <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+      <div class="menu-fondo" id="menu-fondo" hidden></div>
+      <nav class="menu" id="tabs" aria-label="Secciones" hidden></nav>
     </div>
     <main class="wrap" id="contenido"></main>
   </div>
