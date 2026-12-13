@@ -13,6 +13,7 @@
   var semana = '';          // lunes de la semana que se mira
   var form = null;          // tarea que se está creando o corrigiendo (null = se ve la semana)
   var mensaje = null;
+  var cerrados = {};        // días y secciones que se cerraron (se recuerdan en este celular)
 
   var ESQUELETO =
     '<div class="barra-estado"><span class="txt" data-r="estado">Cargando…</span>' +
@@ -34,6 +35,32 @@
     b.type = 'button';
     b.addEventListener('click', alTocar);
     return b;
+  }
+
+  function leerCerrados() {
+    try { cerrados = JSON.parse(U.leer('tareas_cerrados') || '{}') || {}; } catch (e) { cerrados = {}; }
+  }
+  function alternar(clave) {
+    if (cerrados[clave]) delete cerrados[clave]; else cerrados[clave] = 1;
+    // Solo se recuerdan los días cercanos; las secciones fijas siempre.
+    var limite = sumar(datos.hoy, -30);
+    Object.keys(cerrados).forEach(function (k) { if (/^\d{4}-/.test(k) && k < limite) delete cerrados[k]; });
+    U.guardar('tareas_cerrados', JSON.stringify(cerrados));
+  }
+
+  // Título que se toca para abrir o cerrar. "resumen" es el texto chico de la derecha.
+  function cabecera(clave, titulo, resumen, mas) {
+    var cab = el('div', 'cab-dia');
+    var b = el('button', 'plegar');
+    b.type = 'button';
+    b.setAttribute('aria-expanded', cerrados[clave] ? 'false' : 'true');
+    b.appendChild(el('span', 'flechita', cerrados[clave] ? '▸' : '▾'));
+    b.appendChild(el('h2', '', titulo));
+    if (resumen) b.appendChild(el('span', 'resumen', resumen));
+    b.addEventListener('click', function () { alternar(clave); render(); });
+    cab.appendChild(b);
+    if (mas) cab.appendChild(mas);
+    return cab;
   }
 
   function visible(t) { return filtro === 'Todos' || t.resp === filtro || t.resp === 'Los dos'; }
@@ -95,7 +122,10 @@
         o.value = f;
         poner.appendChild(o);
       }
-      poner.addEventListener('change', function () { if (poner.value) guardar(copia(t, { fecha: poner.value })); });
+      poner.addEventListener('change', function () {
+        var dia = poner.value;
+        if (dia) guardar(copia(t, { fecha: dia }), function () { abrirDia(dia); });
+      });
       card.appendChild(poner);
     }
     return card;
@@ -188,8 +218,8 @@
       }).map(function (t) { return { t: t, fecha: t.fecha, hecho: false }; }));
       if (atrasadas.length) {
         var sec = el('section', 'dia atrasadas');
-        sec.appendChild(el('h2', '', '⚠️ Atrasadas (' + atrasadas.length + ')'));
-        atrasadas.forEach(function (i) { sec.appendChild(tarjeta(i, true)); });
+        sec.appendChild(cabecera('atrasadas', '⚠️ Atrasadas', String(atrasadas.length)));
+        if (!cerrados.atrasadas) atrasadas.forEach(function (i) { sec.appendChild(tarjeta(i, true)); });
         cont.appendChild(sec);
       }
     }
@@ -198,20 +228,23 @@
       var fecha = sumar(semana, d);
       var delDia = ordenar(dias.filter(function (i) { return i.fecha === fecha; }));
       var seccion = el('section', 'dia' + (fecha === datos.hoy ? ' hoy' : ''));
-      var cab = el('div', 'cab-dia');
-      cab.appendChild(el('h2', '', DIAS[d] + ' ' + corta(fecha) + (fecha === datos.hoy ? ' · hoy' : '')));
-      cab.appendChild(boton('mas', '＋', (function (f) { return function () { abrirForm(null, f); }; })(fecha)));
-      seccion.appendChild(cab);
-      delDia.forEach(function (i) { seccion.appendChild(tarjeta(i, false)); });
+      var hechasDia = delDia.filter(function (i) { return i.hecho; }).length;
+      var mas = boton('mas', '＋', (function (f) { return function () { abrirForm(null, f); }; })(fecha));
+      mas.setAttribute('aria-label', 'Agregar tarea a este día');
+      seccion.appendChild(cabecera(fecha, DIAS[d] + ' ' + corta(fecha) + (fecha === datos.hoy ? ' · hoy' : ''),
+        delDia.length ? hechasDia + '/' + delDia.length : '', mas));
+      if (!cerrados[fecha]) delDia.forEach(function (i) { seccion.appendChild(tarjeta(i, false)); });
       cont.appendChild(seccion);
     }
 
     var sinDia = ordenar(datos.items.filter(function (t) { return t.tipo === 'tarea' && !t.fecha && !t.hecho && visible(t); })
       .map(function (t) { return { t: t, fecha: '', hecho: false }; }));
     var pend = el('section', 'dia pendientes');
-    pend.appendChild(el('h2', '', '📥 Pendientes sin día (' + sinDia.length + ')'));
-    if (!sinDia.length) pend.appendChild(el('p', 'vacio-chico', 'No hay nada suelto. Lo que cargues sin día aparece acá.'));
-    sinDia.forEach(function (i) { pend.appendChild(tarjeta(i, false)); });
+    pend.appendChild(cabecera('pendientes', '📥 Pendientes sin día', String(sinDia.length)));
+    if (!cerrados.pendientes) {
+      if (!sinDia.length) pend.appendChild(el('p', 'vacio-chico', 'No hay nada suelto. Lo que cargues sin día aparece acá.'));
+      sinDia.forEach(function (i) { pend.appendChild(tarjeta(i, false)); });
+    }
     cont.appendChild(pend);
 
     var hechasSinDia = datos.items.filter(function (t) { return t.tipo === 'tarea' && !t.fecha && t.hecho && visible(t) && t.hechoEl >= sumar(datos.hoy, -14); })
@@ -233,6 +266,11 @@
     mensaje = null;
     render();
     window.scrollTo(0, 0);
+  }
+
+  // Si se guarda una tarea en un día cerrado, se abre para que se vea.
+  function abrirDia(fecha) {
+    if (fecha && cerrados[fecha]) alternar(fecha);
   }
 
   function campo(etiqueta, control) {
@@ -319,7 +357,7 @@
       guardar({
         id: f.id, tipo: f.repite ? 'repetida' : 'tarea', titulo: f.titulo.trim(), area: f.area, prioridad: f.prioridad,
         resp: f.resp, fecha: f.repite ? '' : f.fecha, dia: f.repite ? f.dia : 0, nota: f.nota
-      }, function () { form = null; if (!f.repite && f.fecha) semana = lunes(f.fecha); });
+      }, function () { form = null; if (!f.repite && f.fecha) { semana = lunes(f.fecha); abrirDia(f.fecha); } });
     });
     cont.appendChild(formulario);
   }
@@ -403,6 +441,7 @@
       raiz.innerHTML = ESQUELETO;
       var guardado = U.leer('tareas_filtro');
       if (guardado === 'Bauti' || guardado === 'Agus') filtro = guardado;
+      leerCerrados();
       r('refresh').addEventListener('click', function () { mensaje = null; cargar(); });
     },
     mostrar: function () { if (!form) cargar(); },
