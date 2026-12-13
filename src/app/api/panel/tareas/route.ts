@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const SIN_CACHE = {headers: {"Cache-Control": "no-store"}};
-const ACCIONES = ["guardar", "hecho", "borrar"];
+const ACCIONES = ["guardar", "hecho", "borrar", "orden"];
 
 // Tareas y objetivos del negocio. Solo administración.
 function sinPermiso(request: NextRequest) {
@@ -66,6 +66,9 @@ export async function POST(request: NextRequest) {
       nota: texto("nota", 700),
       hecho: body?.hecho === true,
       semana: texto("semana", 10),
+      ids: Array.isArray(body?.ids)
+        ? body.ids.slice(0, 300).map((id) => String(id).slice(0, 60))
+        : [],
     });
 
     return NextResponse.json(data, SIN_CACHE);
