@@ -55,19 +55,35 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const accion = String(body?.accion || "");
 
-  if (accion !== "agregar" && accion !== "borrar") {
+  const ACCIONES: Record<string, string> = {
+    agregar: "gasto_agregar",
+    borrar: "gasto_borrar",
+    pendiente_agregar: "pendiente_agregar",
+    pendiente_borrar: "pendiente_borrar",
+    pendiente_pagar: "pendiente_pagar",
+    pendiente_deshacer: "pendiente_deshacer",
+  };
+
+  if (!ACCIONES[accion]) {
     return NextResponse.json({error: "Faltan datos."}, {status: 400});
   }
 
   try {
     const data = await postEntregas({
-      accion: `gasto_${accion}`,
+      accion: ACCIONES[accion],
       mes: String(body?.mes || "").slice(0, 20),
       semana: Number(body?.semana),
       categoria: String(body?.categoria || "").slice(0, 60),
       descripcion: String(body?.descripcion || "").slice(0, 200),
       monto: Number(body?.monto),
       fila: Number(body?.fila),
+      lugar: String(body?.lugar || "").slice(0, 80),
+      id: String(body?.id || "").slice(0, 60),
+      pagoId: String(body?.pagoId || "").slice(0, 60),
+      total: Number(body?.total),
+      ids: Array.isArray(body?.ids)
+        ? body.ids.slice(0, 100).map((id) => String(id).slice(0, 60))
+        : [],
     });
 
     return NextResponse.json(data, SIN_CACHE);

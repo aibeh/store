@@ -547,3 +547,20 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-tareas .vacio { margin-top: 8px; }
 .t-tareas .mes h1 { font-size: 30px; white-space: nowrap; }
 .t-tareas .objetivos .plegar h2 { font-size: 18px; line-height: 1.2; }
+
+/* ── Gastos: pendientes (cuenta en el lugar) ── */
+.t-gastos .seg { display: flex; background: #ece6dc; border-radius: 12px; padding: 3px; gap: 3px; margin-top: 12px; }
+.t-gastos .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 44px; }
+.t-gastos .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.t-gastos .ficha .seg { margin-top: 0; }
+.t-gastos .aviso-chico { margin: 0; font-size: 14px; color: var(--muted); }
+.t-gastos .lugar { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.t-gastos .cab-lugar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.t-gastos .cab-lugar h3 { overflow-wrap: anywhere; }
+.t-gastos .cab-lugar .monto { font-size: 20px; }
+.t-gastos .item-pend { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.t-gastos .item-pend .borrar { grid-column: 1 / -1; justify-self: start; }
+.t-gastos .confirmar { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.t-gastos .confirmar p { margin: 0; font-weight: 600; }
+.t-gastos .pagados-det { margin-top: 16px; }
+.t-gastos .pagados-det summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
