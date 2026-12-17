@@ -11,7 +11,14 @@ export const maxDuration = 60;
 
 const SIN_CACHE = {headers: {"Cache-Control": "no-store"}};
 const DEL_EQUIPO = ["turno_guardar", "turno_borrar"];
-const DE_ADMIN = ["valor_hora", "personal_pagar", "personal_deshacer"];
+const DE_ADMIN = [
+  "valor_hora",
+  "personal_pagar",
+  "personal_deshacer",
+  "personal_cerrar_pend",
+  "personal_pagar_pend",
+  "personal_reabrir",
+];
 
 type Fila = Record<string, unknown>;
 
@@ -34,6 +41,7 @@ function paraRol(data: Fila, admin: boolean): Fila {
       salida: t.salida,
       minutos: t.minutos,
       pagado: t.pagado,
+      cerrado: Boolean(t.cerrado),
     })),
   };
 }
@@ -92,6 +100,8 @@ export async function POST(request: NextRequest) {
       mes: texto("mes"),
       semana: Number(body?.semana),
       pagoId: texto("pagoId"),
+      pendId: texto("pendId"),
+      total: Number(body?.total),
     });
 
     return NextResponse.json(

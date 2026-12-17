@@ -582,3 +582,11 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-horarios .carga .horas { font-weight: 800; white-space: nowrap; }
 .t-horarios .carga.abierto .rango-h { color: #b43d00; font-weight: 700; }
 .t-horarios .sin-horas { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+
+/* ── Horarios: cerrar semana (pago o pendiente de pago) ── */
+.t-horarios .confirmar { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.t-horarios .confirmar p { margin: 0; font-weight: 600; }
+.t-horarios .confirmar .aviso-chico { font-size: 14px; font-weight: 400; color: var(--muted); }
+.t-horarios .pendiente { min-height: 48px; border-radius: 12px; border: 2px solid #b43d00; background: #fff; color: #b43d00; font-size: 17px; font-weight: 800; cursor: pointer; }
+.t-horarios .pend-pago { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 12px; background: #fff8e1; border: 1px solid #f2dc9b; }
+.t-horarios .pend-pago .debe { background: transparent; border: 0; padding: 0; }

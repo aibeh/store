@@ -10,7 +10,8 @@
   var datos = null, cargando = false, guardando = false, version = 0;
   var vista = '', quien = '', semana = ''; // semana = fecha del lunes que se está viendo
   var borrador = null;                    // lo que se está escribiendo en el formulario
-  var pagando = '';                       // a quién se le está por pagar
+  var pagando = '';                       // a quién se le está por cerrar la semana ('pend:ID' = pagar una semana pendiente)
+  var modoCierre = '';                    // '' = elegir cómo cierra · 'pago' = pidiendo mes y semana del Libro Diario
   var mensaje = null;                     // { texto, clase }
 
   var ESQUELETO =
@@ -147,6 +148,8 @@
     item.appendChild(el('div', 'horas', t.minutos ? duracion(t.minutos) : ''));
     if (t.pagado) {
       item.appendChild(el('small', 'pagado', '✅ Pagado'));
+    } else if (t.cerrado || t.pendId) {
+      item.appendChild(el('small', 'pagado', '🕒 Semana cerrada: pendiente de pago'));
     } else {
       var acciones = el('div', 'acciones');
       acciones.appendChild(boton('texto', t.salida ? 'Corregir' : 'Cargar salida', function () {
@@ -169,7 +172,7 @@
     var tarjetas = datos.personas.map(function (p) {
       var todos = datos.turnos.filter(function (t) { return t.nombre === p.nombre; });
       var turnos = todos.filter(deLaSemana);
-      var sinPagar = turnos.filter(function (t) { return !t.pagado && t.minutos > 0; });
+      var sinPagar = turnos.filter(function (t) { return !t.pagado && !t.cerrado && t.minutos > 0; });
       var min = minutosDe(sinPagar);
       var monto = Math.round(min / 60 * p.valorHora);
       totalSemana += monto;
@@ -191,6 +194,7 @@
           f.appendChild(el('span', 'rango-h', t.entrada + ' a ' + (t.salida || '— falta la salida')));
           f.appendChild(el('span', 'horas', t.minutos ? duracion(t.minutos) : ''));
           if (t.pagado) f.appendChild(el('span', 'ok-pago', '✅'));
+          else if (t.cerrado) f.appendChild(el('span', 'ok-pago', '🕒'));
           lista.appendChild(f);
         });
       }
@@ -226,9 +230,35 @@
         debe.appendChild(el('b', '', p.valorHora ? plata(monto) : '—'));
         card.appendChild(debe);
         if (!p.valorHora) card.appendChild(el('p', 'ojo', 'Poné el valor por hora para poder pagar.'));
-        else if (pagando === p.nombre) card.appendChild(confirmar(p, min, monto));
-        else card.appendChild(boton('primary', 'Pagar ' + plata(monto), function () { pagando = p.nombre; mensaje = null; render(); }));
+        else if (pagando === p.nombre) card.appendChild(cierre(p, min, monto));
+        else card.appendChild(boton('primary', 'Cerrar semana · ' + plata(monto), function () { pagando = p.nombre; modoCierre = ''; mensaje = null; render(); }));
       }
+
+      // Semanas cerradas "pendiente de pago": la deuda está en Gastos → Pendientes.
+      var vistos = {};
+      turnos.filter(function (t) { return t.cerrado && t.pendId; }).forEach(function (t) {
+        if (vistos[t.pendId]) return;
+        vistos[t.pendId] = true;
+        var deuda = (datos.pendientes || []).filter(function (x) { return x.id === t.pendId; })[0];
+        if (!deuda) return;
+        var caja = el('div', 'pend-pago');
+        var fila = el('div', 'debe');
+        fila.appendChild(el('span', '', '🕒 Pendiente de pago'));
+        fila.appendChild(el('b', '', plata(deuda.monto)));
+        caja.appendChild(fila);
+        if (pagando === 'pend:' + deuda.id) {
+          caja.appendChild(confirmar(deuda.monto, function (m, sv) {
+            enviar({ accion: 'personal_pagar_pend', pendId: deuda.id, total: deuda.monto, mes: m, semana: sv }, function () { pagando = ''; });
+          }));
+        } else {
+          caja.appendChild(boton('primary', 'Pagar ahora · ' + plata(deuda.monto), function () { pagando = 'pend:' + deuda.id; mensaje = null; render(); }));
+          caja.appendChild(boton('texto', 'Reabrir semana', function () {
+            if (!window.confirm('¿Reabrir la semana de ' + p.nombre + '? Se borra la deuda de ' + plata(deuda.monto) + ' y las horas vuelven a quedar sin cerrar.')) return;
+            enviar({ accion: 'personal_reabrir', pendId: deuda.id });
+          }));
+        }
+        card.appendChild(caja);
+      });
 
       // Pagos ya hechos de turnos de esta semana.
       var pagos = {};
@@ -241,7 +271,9 @@
         var x = pagos[k];
         var hecho = el('div', 'hecho');
         hecho.appendChild(el('span', '', '✅ Pagado ' + plata(x.monto) + ' el ' + x.cuando.slice(0, 5)));
-        if (x.id) {
+        if (x.id && x.id.indexOf('pend:') === 0) {
+          hecho.appendChild(el('small', '', 'Se deshace desde Gastos → Pendientes'));
+        } else if (x.id) {
           hecho.appendChild(boton('texto', 'Deshacer', function () {
             if (!window.confirm('¿Deshacer el pago de ' + plata(x.monto) + ' a ' + p.nombre + '? También se borra el gasto.')) return;
             enviar({ accion: 'personal_deshacer', pagoId: x.id });
@@ -270,7 +302,8 @@
     cont.appendChild(grid);
   }
 
-  function confirmar(p, min, monto) {
+  // Pide mes y semana del Libro Diario y confirma el pago.
+  function confirmar(monto, alConfirmar) {
     var caja = el('div', 'confirmar');
     caja.appendChild(el('p', '', 'Se anota como gasto de Personal en el Libro Diario de:'));
     var dos = el('div', 'dos');
@@ -285,12 +318,28 @@
     dos.appendChild(sem);
     caja.appendChild(dos);
     caja.appendChild(boton('primary', guardando ? 'Guardando…' : 'Confirmar pago de ' + plata(monto), function () {
-      enviar({
-        accion: 'personal_pagar', nombre: p.nombre, minutos: min, valorHora: p.valorHora,
-        desde: semana, hasta: sumar(semana, 6), mes: mes.value, semana: Number(sem.value)
-      }, function () { pagando = ''; });
+      alConfirmar(mes.value, Number(sem.value));
     }));
-    caja.appendChild(boton('texto', 'Cancelar', function () { pagando = ''; render(); }));
+    caja.appendChild(boton('texto', 'Cancelar', function () { pagando = ''; modoCierre = ''; render(); }));
+    return caja;
+  }
+
+  // Cerrar la semana: se paga ahora o queda pendiente de pago.
+  function cierre(p, min, monto) {
+    var datosCierre = { nombre: p.nombre, minutos: min, valorHora: p.valorHora, desde: semana, hasta: sumar(semana, 6) };
+    if (modoCierre === 'pago') {
+      return confirmar(monto, function (m, sv) {
+        enviar(Object.assign({ accion: 'personal_pagar', mes: m, semana: sv }, datosCierre), function () { pagando = ''; modoCierre = ''; });
+      });
+    }
+    var caja = el('div', 'confirmar');
+    caja.appendChild(el('p', '', 'Cerrar la semana de ' + p.nombre + ' (' + plata(monto) + '). ¿Cómo queda?'));
+    caja.appendChild(boton('primary', '✅ Pago', function () { modoCierre = 'pago'; render(); }));
+    caja.appendChild(boton('pendiente', '🕒 Pendiente de pago', function () {
+      enviar(Object.assign({ accion: 'personal_cerrar_pend' }, datosCierre), function () { pagando = ''; modoCierre = ''; });
+    }));
+    caja.appendChild(el('p', 'aviso-chico', 'Pendiente de pago: la semana se cierra y queda como deuda en Gastos → Pendientes. No va al Libro Diario hasta que la pagues.'));
+    caja.appendChild(boton('texto', 'Cancelar', function () { pagando = ''; modoCierre = ''; render(); }));
     return caja;
   }
 
@@ -298,6 +347,7 @@
     if (!datos) return;
     if (!vista) vista = datos.admin ? 'pagos' : 'cargar';
     if (!semana) semana = lunes(datos.hoy);
+    if (!pagando || pagando.indexOf('pend:') === 0) modoCierre = '';
     r('estado').textContent = datos.admin && vista === 'pagos' ? 'Lo que hay que pagarle a cada una' : 'Cargá tu entrada y tu salida';
     var cont = r('contenido');
     cont.textContent = '';
@@ -370,7 +420,7 @@
     },
     mostrar: cargar,
     // El teléfono puede ser compartido: al salir de la pestaña se vuelve a elegir el nombre.
-    ocultar: function () { quien = ''; borrador = null; mensaje = null; pagando = ''; },
-    salir: function () { datos = null; vista = ''; quien = ''; semana = ''; borrador = null; mensaje = null; pagando = ''; guardando = false; }
+    ocultar: function () { quien = ''; borrador = null; mensaje = null; pagando = ''; modoCierre = ''; },
+    salir: function () { datos = null; vista = ''; quien = ''; semana = ''; borrador = null; mensaje = null; pagando = ''; modoCierre = ''; guardando = false; }
   });
 })();

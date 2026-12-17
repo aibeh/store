@@ -184,11 +184,15 @@
         que.appendChild(el('span', '', x.categoria + ' · sacado el ' + corta(x.sacado)));
         fila.appendChild(que);
         fila.appendChild(el('div', 'monto', plata(x.monto)));
-        var b = el('button', 'borrar', 'Borrar');
+        var deLaSemana = x.lugar.indexOf('Personal · ') === 0;
+        var b = el('button', 'borrar', deLaSemana ? 'Reabrir semana' : 'Borrar');
         b.type = 'button';
         b.disabled = guardando;
         b.addEventListener('click', function () {
-          if (!window.confirm('¿Borrar "' + x.detalle + '" de ' + x.lugar + ' por ' + plata(x.monto) + '? No se anotó en el Libro Diario.')) return;
+          var pregunta = deLaSemana
+            ? '¿Reabrir la semana de ' + x.lugar.slice(11) + '? Se borra la deuda de ' + plata(x.monto) + ' y las horas vuelven a quedar sin cerrar.'
+            : '¿Borrar "' + x.detalle + '" de ' + x.lugar + ' por ' + plata(x.monto) + '? No se anotó en el Libro Diario.';
+          if (!window.confirm(pregunta)) return;
           enviar({ accion: 'pendiente_borrar', id: x.id });
         });
         fila.appendChild(b);
