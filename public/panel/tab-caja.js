@@ -27,16 +27,21 @@
         '<div class="total falta"><div class="t">Falta que ingrese</div><div class="v" data-r="t-falta">$0</div></div>' +
         '<div class="total"><div class="t">Gastos</div><div class="v" data-r="t-gastos">$0</div></div>' +
         '<div class="total"><div class="t">Cobrado menos gastos</div><div class="v" data-r="t-queda">$0</div></div>' +
+        '<div class="total debo"><div class="t">Debo (en cuenta)</div><div class="v" data-r="t-debo">$0</div></div>' +
+        '<div class="total"><div class="t">Queda para el negocio</div><div class="v" data-r="t-negocio">$0</div></div>' +
+        '<div class="total ancho"><div class="t">Queda si cobrás todo lo que falta</div><div class="v" data-r="t-todo">$0</div></div>' +
       '</div>' +
+      '<p class="nota-totales">Lo que debo suma todo lo pendiente de las cuentas, sin importar la semana. Queda para el negocio = cobrado − gastos − lo que debo.</p>' +
       '<div class="vistas" role="group" aria-label="Qué ver">' +
         '<button type="button" data-r="v-realizado"></button>' +
         '<button type="button" data-r="v-pendiente"></button>' +
         '<button type="button" data-r="v-gastos"></button>' +
+        '<button type="button" data-r="v-cuenta"></button>' +
       '</div>' +
       '<input class="buscar" data-r="buscar" type="search" placeholder="Buscar…" aria-label="Buscar" autocomplete="off">' +
       '<div class="resumen" data-r="resumen"></div>' +
       '<div class="lista" data-r="lista"></div>' +
-      '<p class="pie">Sale del Libro Diario. Los gastos se cargan en la planilla, como siempre.</p>' +
+      '<p class="pie">Sale del Libro Diario. Los gastos se cargan en Gastos o en la planilla; lo que debés en cuentas se paga desde Gastos → Pendientes.</p>' +
     '</div>';
 
   function r(n) { return raiz.querySelector('[data-r="' + n + '"]'); }
@@ -158,7 +163,27 @@
     cont.textContent = '';
     var todos, filas;
 
-    if (vista === 'gastos') {
+    if (vista === 'cuenta') {
+      todos = datos.enCuenta || [];
+      chips(porCategoria(todos));
+      filas = filtrar(todos, function (x) { return x.lugar + ' ' + x.detalle + ' ' + x.categoria; });
+      var lugares = {}, orden = [];
+      filas.forEach(function (x) {
+        if (!lugares[x.lugar]) { lugares[x.lugar] = []; orden.push(x.lugar); }
+        lugares[x.lugar].push(x);
+      });
+      orden.forEach(function (lugar) {
+        var items = lugares[lugar];
+        var card = ficha(lugar, items.length + (items.length === 1 ? ' gasto' : ' gastos') + ' sin pagar', suma(items));
+        items.forEach(function (x) {
+          var linea = el('div', 'linea-cuenta');
+          linea.appendChild(el('span', '', x.detalle + ' · ' + x.categoria));
+          linea.appendChild(el('b', '', plata(x.monto)));
+          card.appendChild(linea);
+        });
+        cont.appendChild(card);
+      });
+    } else if (vista === 'gastos') {
       todos = datos.gastos;
       chips(porCategoria(todos));
       filas = filtrar(todos, function (g) { return g.descripcion + ' ' + g.categoria + ' ' + g.obs; });
@@ -176,7 +201,7 @@
     }
 
     if (!filas.length) {
-      var vacio = { realizado: 'Todavía no hay pagos en este período.', pendiente: 'No falta cobrar nada. 🎉', gastos: 'No hay gastos cargados en este período.' };
+      var vacio = { realizado: 'Todavía no hay pagos en este período.', pendiente: 'No falta cobrar nada. 🎉', gastos: 'No hay gastos cargados en este período.', cuenta: 'No debés nada en cuentas. Se cargan desde Gastos → Lo dejé en cuenta.' };
       cont.appendChild(el('div', 'vacio', todos.length ? 'Nada coincide con la búsqueda.' : vacio[vista]));
     }
   }
@@ -199,16 +224,23 @@
 
     var si = cobrados(), no = pendientes();
     var gastos = suma(datos.gastos), queda = suma(si) - gastos;
+    var debo = suma(datos.enCuenta || []), negocio = queda - debo, todo = negocio + suma(no);
     r('estado').textContent = datos.mes + ' · ' + (datos.semana ? 'Semana ' + datos.semana : 'Mes completo') + ' · Actualizado ' + datos.actualizado;
     r('t-cobrado').textContent = plata(suma(si));
     r('t-falta').textContent = plata(suma(no));
     r('t-gastos').textContent = plata(gastos);
     r('t-queda').textContent = plataCon(queda);
     r('t-queda').classList.toggle('negativo', queda < 0);
+    r('t-debo').textContent = plata(debo);
+    r('t-negocio').textContent = plataCon(negocio);
+    r('t-negocio').classList.toggle('negativo', negocio < 0);
+    r('t-todo').textContent = plataCon(todo);
+    r('t-todo').classList.toggle('negativo', todo < 0);
     r('v-realizado').textContent = '✅ Realizado (' + si.length + ')';
     r('v-pendiente').textContent = '⏳ Pendiente (' + no.length + ')';
     r('v-gastos').textContent = '🧾 Gastos (' + datos.gastos.length + ')';
-    ['realizado', 'pendiente', 'gastos'].forEach(function (v) {
+    r('v-cuenta').textContent = '🕒 En cuenta (' + (datos.enCuenta || []).length + ')';
+    ['realizado', 'pendiente', 'gastos', 'cuenta'].forEach(function (v) {
       r('v-' + v).setAttribute('aria-pressed', vista === v ? 'true' : 'false');
     });
     r('contenido').hidden = false;
@@ -293,7 +325,7 @@
       raiz = contenedor; ctx = c;
       raiz.classList.add('t-caja');
       raiz.innerHTML = ESQUELETO;
-      ['realizado', 'pendiente', 'gastos'].forEach(function (v) {
+      ['realizado', 'pendiente', 'gastos', 'cuenta'].forEach(function (v) {
         r('v-' + v).addEventListener('click', function () { elegirVista(v); });
       });
       r('mes').addEventListener('change', function () { elegirPeriodo(r('mes').value, ''); });

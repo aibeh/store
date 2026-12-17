@@ -180,6 +180,22 @@
       cab.appendChild(el('span', '', duracion(minutosDe(turnos)) + ' en la semana'));
       card.appendChild(cab);
 
+      // Las horas que se cargaron esta semana, día por día.
+      var lista = el('div', 'cargadas');
+      if (!turnos.length) {
+        lista.appendChild(el('p', 'sin-horas', 'No cargó horas esta semana.'));
+      } else {
+        turnos.slice().sort(function (a, b) { return (a.fecha + a.entrada) < (b.fecha + b.entrada) ? -1 : 1; }).forEach(function (t) {
+          var f = el('div', 'carga' + (t.salida ? '' : ' abierto'));
+          f.appendChild(el('b', '', conDia(t.fecha)));
+          f.appendChild(el('span', 'rango-h', t.entrada + ' a ' + (t.salida || '— falta la salida')));
+          f.appendChild(el('span', 'horas', t.minutos ? duracion(t.minutos) : ''));
+          if (t.pagado) f.appendChild(el('span', 'ok-pago', '✅'));
+          lista.appendChild(f);
+        });
+      }
+      card.appendChild(lista);
+
       var valor = el('form', 'valor');
       var l = el('label', '', 'Valor por hora $');
       var input = el('input');

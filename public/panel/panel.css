@@ -564,3 +564,21 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-gastos .confirmar p { margin: 0; font-weight: 600; }
 .t-gastos .pagados-det { margin-top: 16px; }
 .t-gastos .pagados-det summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
+
+/* ── Caja: lo que se debe en cuenta ── */
+.t-caja .total.debo { background: #fdeeee; border-color: #f2c4c4; color: var(--mal-ink); }
+.t-caja .total.debo .t { color: inherit; }
+.t-caja .total.ancho { grid-column: 1 / -1; }
+.t-caja .nota-totales { margin: -8px 0 14px; font-size: 13px; color: var(--muted); }
+.t-caja .vistas:has(button:nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+.t-caja .linea-cuenta { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.t-caja .linea-cuenta b { color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── Horarios: horas cargadas de cada una (vista Pagos) ── */
+.t-horarios .cargadas { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.t-horarios .carga { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.t-horarios .carga:last-child { border-bottom: 0; }
+.t-horarios .carga .rango-h { color: var(--muted); }
+.t-horarios .carga .horas { font-weight: 800; white-space: nowrap; }
+.t-horarios .carga.abierto .rango-h { color: #b43d00; font-weight: 700; }
+.t-horarios .sin-horas { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
