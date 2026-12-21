@@ -23,15 +23,14 @@
     '<div class="banner" data-r="banner" hidden role="alert"></div>' +
     '<div data-r="contenido" hidden>' +
       '<div class="totales">' +
+        '<div class="total ancho ingreso"><div class="t">Ingreso total</div><div class="v" data-r="t-ingreso">$0</div></div>' +
         '<div class="total entro"><div class="t">Cobrado</div><div class="v" data-r="t-cobrado">$0</div></div>' +
         '<div class="total falta"><div class="t">Falta que ingrese</div><div class="v" data-r="t-falta">$0</div></div>' +
-        '<div class="total"><div class="t">Gastos</div><div class="v" data-r="t-gastos">$0</div></div>' +
-        '<div class="total"><div class="t">Cobrado menos gastos</div><div class="v" data-r="t-queda">$0</div></div>' +
-        '<div class="total debo"><div class="t">Debo (en cuenta)</div><div class="v" data-r="t-debo">$0</div></div>' +
-        '<div class="total"><div class="t">Queda para el negocio</div><div class="v" data-r="t-negocio">$0</div></div>' +
-        '<div class="total ancho"><div class="t">Queda si cobrás todo lo que falta</div><div class="v" data-r="t-todo">$0</div></div>' +
+        '<div class="total"><div class="t">Gastos realizados</div><div class="v" data-r="t-gastos">$0</div></div>' +
+        '<div class="total debo"><div class="t">Gastos pendientes</div><div class="v" data-r="t-debo">$0</div></div>' +
+        '<div class="total ancho negocio"><div class="t">Lo que quedaría para el negocio</div><div class="v" data-r="t-negocio">$0</div></div>' +
       '</div>' +
-      '<p class="nota-totales">Lo que debo suma todo lo pendiente de las cuentas, sin importar la semana. Queda para el negocio = cobrado − gastos − lo que debo.</p>' +
+      '<p class="nota-totales">Ingreso total = cobrado + lo que falta que ingrese. Gastos pendientes suma todo lo que debés en cuentas, sin importar la semana. Lo que quedaría = ingreso total − (gastos realizados + gastos pendientes).</p>' +
       '<div class="vistas" role="group" aria-label="Qué ver">' +
         '<button type="button" data-r="v-realizado"></button>' +
         '<button type="button" data-r="v-pendiente"></button>' +
@@ -223,19 +222,16 @@
     opciones(r('semana'), [['0', 'Mes completo']].concat(semanas.map(function (s) { return [String(s), 'Semana ' + s]; })), String(datos.semana));
 
     var si = cobrados(), no = pendientes();
-    var gastos = suma(datos.gastos), queda = suma(si) - gastos;
-    var debo = suma(datos.enCuenta || []), negocio = queda - debo, todo = negocio + suma(no);
+    var gastos = suma(datos.gastos), debo = suma(datos.enCuenta || []);
+    var ingreso = suma(si) + suma(no), negocio = ingreso - (gastos + debo);
     r('estado').textContent = datos.mes + ' · ' + (datos.semana ? 'Semana ' + datos.semana : 'Mes completo') + ' · Actualizado ' + datos.actualizado;
     r('t-cobrado').textContent = plata(suma(si));
     r('t-falta').textContent = plata(suma(no));
     r('t-gastos').textContent = plata(gastos);
-    r('t-queda').textContent = plataCon(queda);
-    r('t-queda').classList.toggle('negativo', queda < 0);
+    r('t-ingreso').textContent = plata(ingreso);
     r('t-debo').textContent = plata(debo);
     r('t-negocio').textContent = plataCon(negocio);
     r('t-negocio').classList.toggle('negativo', negocio < 0);
-    r('t-todo').textContent = plataCon(todo);
-    r('t-todo').classList.toggle('negativo', todo < 0);
     r('v-realizado').textContent = '✅ Realizado (' + si.length + ')';
     r('v-pendiente').textContent = '⏳ Pendiente (' + no.length + ')';
     r('v-gastos').textContent = '🧾 Gastos (' + datos.gastos.length + ')';
