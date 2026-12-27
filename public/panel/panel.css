@@ -431,122 +431,50 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-horarios .atraso { text-align: left; color: var(--brand-dark); }
 
 /* ═════════ Pestaña TAREAS ═════════ */
-.t-tareas { max-width: 640px; margin: 0 auto; }
-.t-tareas h2 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 26px; letter-spacing: .03em; margin: 0; text-transform: capitalize; }
-.t-tareas .filtro { display: grid; grid-template-columns: repeat(3, 1fr); background: #ece6dc; border-radius: 14px; padding: 4px; gap: 4px; margin: 8px 0 10px; }
-.t-tareas .filtro button { border: 0; background: transparent; padding: 12px 10px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 46px; }
-.t-tareas .filtro button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.t-tareas .primary { margin-top: 0; }
+.t-tareas { max-width: 640px; margin: 0 auto; padding-bottom: 96px; }
+.t-tareas .cab-semana { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; }
+.t-tareas .titulo-semana { flex: 1; min-width: 0; }
+.t-tareas .titulo-semana h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.t-tareas .titulo-semana span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.t-tareas .flecha { width: 44px; min-height: 44px; flex: 0 0 auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 24px; cursor: pointer; }
+.t-tareas .avance { height: 8px; border-radius: 99px; background: #ece6dc; overflow: hidden; }
+.t-tareas .avance div { height: 8px; background: var(--ok); }
+.t-tareas .acciones-semana { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 2px; }
+.t-tareas .chico { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.t-tareas .chico.activo { background: var(--ink); border-color: var(--ink); color: #fff; }
 .t-tareas .msg { margin: 8px 0 0; font-weight: 600; }
-.t-tareas .semanas { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; align-items: center; margin-top: 14px; }
-.t-tareas .flecha { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 26px; cursor: pointer; }
-.t-tareas .rango { display: flex; flex-direction: column; text-align: center; }
-.t-tareas .rango span { font-size: 14px; color: var(--muted); }
-.t-tareas .avance { margin: 10px 0 12px; font-weight: 700; font-size: 14px; color: var(--muted); text-align: center; }
-.t-tareas .objetivos { background: #fff8e1; border: 1px solid #f2dc9b; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
-.t-tareas .objetivos h2 { text-transform: none; margin-bottom: 8px; }
-.t-tareas .vacio-chico { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
-.t-tareas .obj { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 0; }
-.t-tareas .obj .txt { font-weight: 700; overflow-wrap: anywhere; }
-.t-tareas .obj.hecha .txt { text-decoration: line-through; color: var(--muted); }
-.t-tareas .borrar { background: transparent; border: 0; color: var(--muted); font-size: 18px; min-width: 40px; min-height: 40px; cursor: pointer; }
-.t-tareas .agregar { display: flex; gap: 8px; margin-top: 8px; }
-.t-tareas .agregar input { flex: 1; min-width: 0; min-height: 46px; padding: 10px 12px; font-size: 16px; border: 1px solid #ead9a3; border-radius: 12px; background: #fff; }
-.t-tareas .agregar .btn-claro { min-height: 46px; }
-.t-tareas .dia { margin-bottom: 14px; }
-.t-tareas .cab-dia { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 6px; }
-.t-tareas .plegar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0; background: transparent; border: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
-.t-tareas .plegar h2 { margin: 0; }
-.t-tareas .flechita { width: 20px; flex: 0 0 auto; font-size: 18px; color: var(--muted); }
+.t-tareas .bloque { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; margin-top: 10px; }
+.t-tareas .bloque.hoy { border-color: var(--brand); }
+.t-tareas .bloque.atrasadas { background: #fef3f2; border-color: #fecdca; }
+.t-tareas .plegar { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0; background: transparent; border: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.t-tareas h2 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 24px; letter-spacing: .03em; margin: 0; text-transform: capitalize; }
+.t-tareas .hoy h2 { color: var(--brand-dark); }
+.t-tareas .atrasadas h2 { color: var(--danger); }
+.t-tareas .flechita { width: 18px; flex: 0 0 auto; font-size: 18px; color: var(--muted); }
 .t-tareas .resumen { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: #f0ece5; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.t-tareas .dia.hoy .cab-dia h2 { color: var(--brand-dark); }
-.t-tareas .mas { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 22px; font-weight: 700; color: var(--brand-dark); cursor: pointer; }
-.t-tareas .atrasadas h2 { color: var(--danger); text-transform: none; }
-.t-tareas .pendientes h2 { text-transform: none; }
-.t-tareas .tarea { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
-.t-tareas .dia.hoy .tarea { border-color: #f1b98f; }
-.t-tareas .tarea.atrasada { background: #fef3f2; border-color: #fecdca; }
-.t-tareas .tarea.hecha { background: #f4faf6; border-color: #cfe9d9; }
-.t-tareas .tarea.hecha .cuerpo b { text-decoration: line-through; color: var(--muted); }
-.t-tareas .tilde { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #c9c0b3; background: #fff; font-size: 22px; font-weight: 800; color: #fff; cursor: pointer; padding: 0; }
+.t-tareas .fila { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.t-tareas .tilde { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; border: 2px solid #c9c0b3; background: #fff; font-size: 18px; font-weight: 800; color: #fff; cursor: pointer; padding: 0; }
 .t-tareas .tilde[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
-.t-tareas .cuerpo { min-width: 0; cursor: pointer; padding: 2px 0; }
-.t-tareas .cuerpo b { display: block; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
-.t-tareas .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.t-tareas .chip { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #f0ece5; color: var(--ink); }
-.t-tareas .chip.alta { background: #fee4e2; color: var(--danger); }
-.t-tareas .chip.baja { color: var(--muted); }
-.t-tareas .chip.rep { background: #e8f0fe; color: #1a56c4; }
-.t-tareas .chip.mal { background: #fee4e2; color: var(--danger); }
-.t-tareas .chip.quien { background: var(--ink); color: #fff; }
-.t-tareas .nota { margin: 6px 0 0; font-size: 14px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.t-tareas .poner { grid-column: 2; justify-self: start; min-height: 40px; padding: 6px 10px; font-size: 14px; font-weight: 700; color: var(--brand-dark); background: #fff; border: 1px solid var(--line); border-radius: 10px; }
-.t-tareas .hechas-det > summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--brand-dark); padding: 8px 0; }
+.t-tareas .cuerpo { flex: 1; min-width: 0; cursor: pointer; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
+.t-tareas .cuerpo b { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.t-tareas .hecha .cuerpo b { text-decoration: line-through; color: var(--muted); }
+.t-tareas .nota { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.t-tareas .orden-btns { display: flex; gap: 4px; flex: 0 0 auto; }
+.t-tareas .orden-btns button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 15px; color: var(--ink); cursor: pointer; padding: 0; }
+.t-tareas .orden-btns button:disabled { opacity: .3; cursor: default; }
+.t-tareas .vacio-chico { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
 .t-tareas .ficha { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
 .t-tareas .ficha h2 { text-transform: none; }
 .t-tareas .ficha label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); min-width: 0; }
 .t-tareas .ficha :is(input[type="text"], input[type="date"], select, textarea) { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 17px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; font-family: inherit; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.t-tareas .dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.t-tareas .quien-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.t-tareas .quien-btns button { min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-size: 15px; font-weight: 800; color: var(--ink); cursor: pointer; text-transform: none; letter-spacing: 0; }
-.t-tareas .quien-btns button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .t-tareas .ficha .check { flex-direction: row; align-items: center; gap: 10px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 700; min-height: 44px; }
 .t-tareas .ficha .check input { width: 24px; height: 24px; min-height: 0; }
-.t-tareas .aviso-chico { margin: 6px 0 0; font-size: 13px; color: #8a5a00; font-weight: 600; }
+.t-tareas .ficha .primary { margin-top: 0; }
+.t-tareas .aviso-chico { margin: 0; font-size: 13px; color: #8a5a00; font-weight: 600; }
 .t-tareas .texto { background: transparent; border: 0; color: var(--muted); font-size: 15px; font-weight: 700; text-decoration: underline; min-height: 40px; cursor: pointer; }
 .t-tareas .borrar-t { color: var(--danger); }
-
-/* ── Tareas: rediseño (tira de la semana, línea de tiempo, orden) ── */
-.t-tareas { padding-bottom: 96px; }
-.t-tareas .mes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 4px; }
-.t-tareas .mes h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.01em; text-transform: lowercase; line-height: 1.1; }
-.t-tareas .mes h1 span { color: var(--brand); }
-.t-tareas .mes-btns { display: flex; gap: 6px; align-items: center; }
-.t-tareas .mes-btns .flecha { width: 44px; min-height: 44px; font-size: 24px; }
-.t-tareas .hoy-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--brand); background: #fff; color: var(--brand-dark); font-weight: 800; font-size: 14px; cursor: pointer; }
-.t-tareas .controles { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; margin: 10px 0 12px; }
-.t-tareas .seg { display: flex; background: #ece6dc; border-radius: 12px; padding: 3px; gap: 3px; }
-.t-tareas .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 40px; }
-.t-tareas .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.t-tareas .tira { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 10px 4px 8px; margin-bottom: 12px; touch-action: pan-y; }
-.t-tareas .cel { display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; border: 0; padding: 2px 0; cursor: pointer; color: var(--ink); font: inherit; min-width: 0; }
-.t-tareas .cel .dn { font-size: 12px; color: var(--muted); font-weight: 600; }
-.t-tareas .cel .num { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
-.t-tareas .cel.es-hoy .num { box-shadow: inset 0 0 0 2px var(--brand); color: var(--brand-dark); }
-.t-tareas .cel.sel .num { background: var(--brand); color: #fff; box-shadow: none; }
-.t-tareas .puntos { display: flex; gap: 3px; justify-content: center; min-height: 8px; }
-.t-tareas .puntos i { width: 7px; height: 7px; border-radius: 50%; display: block; }
-.t-tareas .info-dia { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 8px; }
-.t-tareas .que-dia { display: flex; flex-direction: column; }
-.t-tareas .que-dia b { font-size: 20px; text-transform: capitalize; }
-.t-tareas .que-dia span { font-size: 14px; color: var(--muted); font-weight: 600; }
-.t-tareas .info-dia .avance { margin: 0; text-align: left; }
-.t-tareas .orden-toggle { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; font-weight: 800; color: var(--ink); cursor: pointer; white-space: nowrap; }
-.t-tareas .orden-toggle.activo { background: var(--ink); border-color: var(--ink); color: #fff; }
-.t-tareas .linea { display: flex; flex-direction: column; }
-.t-tareas .lin { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: stretch; padding-bottom: 14px; }
-.t-tareas .lin:last-child { padding-bottom: 4px; }
-.t-tareas .riel { display: flex; flex-direction: column; align-items: center; }
-.t-tareas .ico { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; font-size: 22px; }
-.t-tareas .hilo { flex: 1; width: 3px; margin-top: 4px; border-radius: 2px; background: #e2dacd; min-height: 12px; }
-.t-tareas .lin .cuerpo { padding-top: 2px; }
-.t-tareas .lin .area-txt { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
-.t-tareas .lin .cuerpo b { font-size: 17px; }
-.t-tareas .lin.hecha .ico { opacity: .45; }
-.t-tareas .lin.hecha .cuerpo b { text-decoration: line-through; color: var(--muted); }
-.t-tareas .lin .tilde { align-self: center; }
-.t-tareas .orden-btns { display: flex; flex-direction: column; gap: 4px; align-self: center; }
-.t-tareas .orden-btns button { width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 16px; color: var(--ink); cursor: pointer; padding: 0; }
-.t-tareas .orden-btns button:disabled { opacity: .3; cursor: default; }
-.t-tareas .tarea .orden-btns { flex-direction: row; grid-column: 2; justify-self: start; }
-.t-tareas .rango-sem { display: flex; flex-direction: column; margin: 10px 0 0; }
-.t-tareas .rango-sem b { font-size: 20px; }
-.t-tareas .rango-sem span { color: var(--muted); font-weight: 600; font-size: 14px; }
 .t-tareas .fab { position: fixed; z-index: 12; right: max(18px, calc(50vw - 302px)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 34px; line-height: 1; box-shadow: 0 8px 22px rgba(234,88,12,.45); cursor: pointer; }
 .t-tareas .fab:active { filter: brightness(.92); }
-.t-tareas .vacio { margin-top: 8px; }
-.t-tareas .mes h1 { font-size: 30px; white-space: nowrap; }
-.t-tareas .objetivos .plegar h2 { font-size: 18px; line-height: 1.2; }
 
 /* ── Gastos: pendientes (cuenta en el lugar) ── */
 .t-gastos .seg { display: flex; background: #ece6dc; border-radius: 12px; padding: 3px; gap: 3px; margin-top: 12px; }
@@ -595,3 +523,41 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-caja .total.negocio { background: var(--ok-bg); border-color: #bfe5cc; color: var(--ok-ink); }
 .t-caja .total.negocio .t { color: inherit; }
 .t-caja .total.negocio .v.negativo { color: var(--mal-ink); }
+
+/* ═════════ Pestaña SECTOR CONTABLE ═════════ */
+.t-contable { max-width: 560px; margin: 0 auto; }
+.t-contable .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0 8px; }
+.t-contable .campo { display: flex; flex-direction: column; gap: 3px; flex: 1 1 120px; min-width: 0; }
+.t-contable .campo label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.t-contable select { width: 100%; min-height: 46px; padding: 10px 12px; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.t-contable .semana-horas { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.t-contable .flecha { width: 44px; min-height: 44px; flex: 0 0 auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 24px; cursor: pointer; }
+.t-contable .rango { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; }
+.t-contable .rango span { font-size: 12px; color: var(--muted); }
+.t-contable .aviso { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #8a5a00; text-align: center; }
+.t-contable .bloque { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-top: 10px; }
+.t-contable h2 { font-family: "Bebas Neue", "Inter", sans-serif; font-weight: 400; font-size: 24px; letter-spacing: .03em; margin: 0 0 6px; }
+.t-contable .etq { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.t-contable .grande { font-family: "Bebas Neue", "Inter", sans-serif; font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.t-contable .grande.negativo { color: var(--danger); }
+.t-contable .linea { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; font-size: 15px; }
+.t-contable .linea span:first-child { color: var(--muted); }
+.t-contable .linea b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t-contable .linea.total { border-top: 1px solid var(--line); margin-top: 4px; font-size: 17px; }
+.t-contable .linea.chico { font-size: 13px; }
+.t-contable .linea.resultado { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; flex-wrap: wrap; font-weight: 700; }
+.t-contable .linea.resultado span:first-child { color: var(--ink); }
+.t-contable .marca { border-radius: 99px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+.t-contable .marca.bien { background: #e9f7ee; color: #0b6b3a; }
+.t-contable .marca.ojo { background: #fff8e1; color: #8a5a00; }
+.t-contable .marca.mal { background: #fef3f2; color: var(--danger); }
+.t-contable .estado { margin: 4px 0 0; font-size: 14px; font-weight: 700; }
+.t-contable .estado.bien { color: var(--ok); }
+.t-contable .estado.ojo { color: #8a5a00; }
+.t-contable .estado.mal { color: var(--danger); }
+.t-contable .aclara { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.t-contable .barra { height: 8px; border-radius: 99px; background: #ece6dc; overflow: hidden; margin: 6px 0; }
+.t-contable .barra div { height: 8px; }
+.t-contable .barra .bien { background: var(--ok); }
+.t-contable .barra .mal { background: var(--danger); }
+.t-contable .pie { margin-top: 20px; color: var(--muted); font-size: 12.5px; text-align: center; }
