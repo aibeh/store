@@ -544,6 +544,7 @@ button:focus-visible, select:focus, input:focus, textarea:focus { outline: 2px s
 .t-contable .linea span:first-child { color: var(--muted); }
 .t-contable .linea b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .t-contable .linea.total { border-top: 1px solid var(--line); margin-top: 4px; font-size: 17px; }
+.t-contable .linea.total span:first-child { color: var(--ink); font-weight: 700; }
 .t-contable .linea.chico { font-size: 13px; }
 .t-contable .linea.resultado { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; flex-wrap: wrap; font-weight: 700; }
 .t-contable .linea.resultado span:first-child { color: var(--ink); }

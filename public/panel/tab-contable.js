@@ -94,7 +94,6 @@
       comida: comida, comidaPag: comidaPag, comidaPend: comidaPend,
       chicas: chicas, minutos: minutos, abiertos: abiertos, sinHorarios: sinHorarios,
       otros: otros, pagado: pagado, pendiente: pendiente, total: pagado + pendiente,
-      debeTotal: suma(debe),
       negocio: facturado - comida - chicas - otros - SUELDOS
     };
   }
@@ -163,22 +162,12 @@
     f.appendChild(el('div', 'etq', 'Facturado'));
     f.appendChild(el('div', 'grande', plata(d.facturado)));
     if (d.facturado < VENTAS_MIN) f.appendChild(el('p', 'estado mal', 'Faltan ' + plata(VENTAS_MIN - d.facturado) + ' para el mínimo de ' + plata(VENTAS_MIN)));
-    else if (d.facturado < VENTAS_SEGURO) f.appendChild(el('p', 'estado ojo', 'Llegás solo si comida y personal quedan en la meta'));
+    else if (d.facturado < VENTAS_SEGURO) f.appendChild(el('p', 'estado ojo', 'Llegás solo si ingredientes y personal quedan en la meta'));
     else f.appendChild(el('p', 'estado bien', 'Buena semana de ventas'));
     cont.appendChild(f);
 
-    // Gastos
-    var g = bloque('Gastos');
-    linea(g, 'Realizados', plata(d.pagado));
-    linea(g, 'Pendientes', plata(d.pendiente));
-    linea(g, 'Total', plata(d.total), 'total');
-    linea(g, 'De lo facturado', d.facturado > 0 ? pct(d.total, d.facturado) + '%' : '—');
-    if (d.otros > 0) linea(g, 'Incluye otros gastos (no comida ni personal)', plata(d.otros), 'chico');
-    if (d.debeTotal > 0) linea(g, 'Debés en total en cuentas', plata(d.debeTotal), 'chico');
-    cont.appendChild(g);
-
-    // Comida y envases
-    var c = bloque('Comida y envases');
+    // Ingredientes + Packaging
+    var c = bloque('Ingredientes + Packaging');
     linea(c, 'Pagado', plata(d.comidaPag));
     linea(c, 'Pendiente de esta semana', plata(d.comidaPend));
     var pc = pct(d.comida, d.facturado), nc = nivel(pc, COMIDA_META, COMIDA_MAX);
@@ -186,8 +175,8 @@
       d.facturado > 0 ? nc[1] + ' (meta ' + COMIDA_META + '%, máx. ' + COMIDA_MAX + '%)' : '—', d.facturado > 0 ? nc[0] : '');
     cont.appendChild(c);
 
-    // Las chicas
-    var p = bloque('Las chicas');
+    // Personal
+    var p = bloque('Personal');
     linea(p, 'Horas meta', Math.round(d.facturado / VENTA_POR_HORA_META) + ' h');
     linea(p, 'Horas tope', Math.round(d.facturado / VENTA_POR_HORA_TOPE) + ' h');
     linea(p, 'Horas cargadas', d.sinHorarios ? 'sin datos' : horasTexto(d.minutos));
@@ -197,6 +186,15 @@
     if (d.sinHorarios) p.appendChild(el('p', 'aclara', 'Todavía no se cargaban horarios: el costo sale del Libro Diario.'));
     if (d.abiertos) p.appendChild(el('p', 'aclara', 'Hay ' + d.abiertos + (d.abiertos === 1 ? ' turno sin salida' : ' turnos sin salida') + ': no se está contando.'));
     cont.appendChild(p);
+
+    // Gastos
+    var g = bloque('Gastos');
+    linea(g, 'Realizados', plata(d.pagado));
+    linea(g, 'Pendientes', plata(d.pendiente));
+    linea(g, 'Total', plata(d.total), 'total');
+    linea(g, 'Equivalente en %', d.facturado > 0 ? pct(d.total, d.facturado) + '%' : '—');
+    if (d.otros > 0) linea(g, 'Incluye otros gastos (no ingredientes ni personal)', plata(d.otros), 'chico');
+    cont.appendChild(g);
 
     // Negocio
     var n = bloque();
