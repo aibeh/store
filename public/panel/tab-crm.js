@@ -211,7 +211,9 @@
       var puede = c.puedeEscribir === 'Sí';
       if (c.segmento === 'Fiel' && puede && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
       if (c.segmento === 'Habitual perdido' && puede && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
-      if (c.opinionNuevo && puede && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
+      // Primer y único pedido en la semana en curso: todavía no recibió las viandas.
+      var sinRecibir = c.yaPidio && c.pedidos === 1;
+      if (c.opinionNuevo && !sinRecibir && puede && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
 
       // Contactados hace poco y todavía sin respuesta anotada
       var u = (c.contactos || [])[0];
@@ -232,9 +234,15 @@
           (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') + '</div>';
       }).join('') : '';
 
+    var ayudaNuevos = datos.nuevosDesde ?
+      'Compraron por primera vez desde ' + esc(datos.nuevosDesde.toLowerCase()) + ' y ya recibieron las viandas. Quedan acá hasta que les escribas.' :
+      'Hicieron su primer pedido hace poco. Una vez que probaron las viandas, contale que te cuenten qué les pareció.';
+    var sinFicha = datos.nuevosSinFicha || [];
+    if (sinFicha.length) ayudaNuevos += '<br><b>Faltan en la lista</b> (completá “Cliente (ficha)” en el Libro Diario): ' + esc(sinFicha.join(', ')) + '.';
+
     r('s-escribir').innerHTML =
       listaCampania('Fieles: pedir opinión', 'Piden con regularidad y están al día. Se les escribe una sola vez cada ' + DIAS_REPETIR + ' días. Los que más gastaron van primero.', 'Pedir opinión', fieles) +
-      listaCampania('Nuevos: pedir opinión', 'Hicieron su primer pedido hace poco. Una vez que probaron las viandas, contale que te cuenten qué les pareció.', 'Opinión nuevo', nuevos) +
+      listaCampania('Nuevos: pedir opinión', ayudaNuevos, 'Opinión nuevo', nuevos) +
       listaCampania('Habitual perdido: ¿pasó algo?', 'Pedían con regularidad y dejaron de hacerlo. Los que más gastaron van primero.', '¿Pasó algo?', perdidos) +
       espera;
   }
