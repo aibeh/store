@@ -7,17 +7,12 @@ import {rolDe} from "@/lib/panel";
 
 export const dynamic = "force-dynamic";
 
-// Solo esta acción, con solo estos campos: la página no puede pedirle otra cosa a la planilla.
-const CAMPOS = [
-  "cliente",
-  "campania",
-  "llegada",
-  "favoritas",
-  "noGusto",
-  "problema",
-  "mejorar",
-  "comentario",
-];
+// Solo estas acciones, con solo estos campos: la página no puede pedirle otra cosa a la planilla.
+const ACCIONES = new Map([
+  ["anotar", ["cliente", "campania", "llegada", "favoritas", "noGusto", "problema", "mejorar", "comentario"]],
+  ["deshacer", ["cliente", "campania"]],
+  ["telefono", ["cliente", "whatsapp"]],
+]);
 
 export async function POST(request: NextRequest) {
   const rol = rolDe(request);
@@ -26,12 +21,17 @@ export async function POST(request: NextRequest) {
   if (rol !== "admin") return NextResponse.json({error: "Sin permiso."}, {status: 403});
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const accion = String(body.accion || "anotar");
+  const campos = ACCIONES.get(accion);
+
+  if (!campos) return NextResponse.json({error: "Faltan datos."}, {status: 400});
+
   const data = Object.fromEntries(
-    CAMPOS.map((campo) => [campo, typeof body[campo] === "string" ? body[campo] : ""]),
+    campos.map((campo) => [campo, typeof body[campo] === "string" ? body[campo] : ""]),
   );
 
   try {
-    const result = await callCrm("anotar", data);
+    const result = await callCrm(accion, data);
 
     return NextResponse.json(result);
   } catch (error) {

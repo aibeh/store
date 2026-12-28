@@ -1,5 +1,6 @@
 /* Pestaña CRM (solo admin): a quién escribirle y qué respondió cada cliente.
    Los datos salen de la planilla (pestañas "CRM Clientes" y "CRM Seguimiento") a través del script del CRM.
+   La pantalla principal es una sola lista corta: a quién escribirle esta semana. Lo demás está en "Más".
    Los mensajes se mandan siempre 1 a 1 desde el WhatsApp de Bauti: acá solo se abren ya redactados. */
 (function () {
   // Los textos de los mensajes. {nombre} se reemplaza por el primer nombre del cliente.
@@ -37,11 +38,15 @@
 
   var raiz, ctx;
   var datos = null;
-  var sub = 'escribir';          // escribir | todos | respuestas
+  var CUPO = 10;                 // como mucho esta cantidad de mensajes por semana
+  var vista = 'semana';          // semana | mas
+  var sub = 'difusion';          // dentro de "Más": difusion | todos | respuestas
+  var recien = [];               // escritos en esta visita: { nombre, campania, estado: confirmar | guardando | enviado }
+  var telEscrito = {};           // nombre -> número a medio escribir
+  var esperaAbierta = false;
   var filtro = 'Todos';          // segmento elegido en "Todos"
   var abierto = null;            // cliente con el detalle abierto (nombre)
-  var pendiente = {};            // nombre -> campaña: abrió WhatsApp y falta confirmar que lo mandó
-  var formulario = null;         // { nombre, campania }: formulario de respuesta abierto
+  var formulario = null;         // { nombre, campania, texto }: cuadro de respuesta abierto
   var semDif = 'actual';         // difusión: 'actual' (la semana que se está vendiendo) o 'siguiente'
   var ultimaCarga = 0, cargando = false, toastT = null;
 
@@ -49,17 +54,19 @@
     '<div class="barra-estado"><span class="txt sub" data-r="estado">Cargando…</span>' +
     '<button class="btn-claro" type="button" data-acc="recargar">↻ Actualizar</button></div>' +
     '<div class="err hidden" data-r="err"></div>' +
-    '<div class="aviso hidden" data-r="avisos"></div>' +
-    '<nav class="stabs">' +
-      '<button class="stab on" type="button" data-sub="escribir">Para escribir <span class="pill hidden" data-r="pill"></span></button>' +
-      '<button class="stab" type="button" data-sub="difusion">Difusión</button>' +
-      '<button class="stab" type="button" data-sub="todos">Todos</button>' +
-      '<button class="stab" type="button" data-sub="respuestas">Respuestas <span class="pill gris hidden" data-r="pill-resp"></span></button>' +
-    '</nav>' +
-    '<section data-r="s-escribir"></section>' +
-    '<section data-r="s-difusion" class="hidden"></section>' +
-    '<section data-r="s-todos" class="hidden"></section>' +
-    '<section data-r="s-respuestas" class="hidden"></section>' +
+    '<section data-r="s-semana"></section>' +
+    '<div data-r="mas" class="hidden">' +
+      '<button class="btn ghost" type="button" data-acc="volver">‹ Volver a la lista</button>' +
+      '<div class="aviso hidden" data-r="avisos" style="margin-top:12px"></div>' +
+      '<nav class="stabs">' +
+        '<button class="stab on" type="button" data-sub="difusion">Difusión</button>' +
+        '<button class="stab" type="button" data-sub="todos">Todos</button>' +
+        '<button class="stab" type="button" data-sub="respuestas">Respuestas <span class="pill gris hidden" data-r="pill-resp"></span></button>' +
+      '</nav>' +
+      '<section data-r="s-difusion"></section>' +
+      '<section data-r="s-todos" class="hidden"></section>' +
+      '<section data-r="s-respuestas" class="hidden"></section>' +
+    '</div>' +
     '<div class="toast" data-r="toast"></div>';
 
   function r(n) { return raiz.querySelector('[data-r="' + n + '"]'); }
@@ -108,12 +115,16 @@
   function tieneRespuesta(x) { return !!(x.llegada || x.favoritas || x.noGusto || x.problema || x.mejorar || x.comentario); }
 
   /* ---------- Datos ---------- */
-  function guardarContacto(c, campania, campos) {
+  function enviar(cuerpo) {
     return ctx.api('/api/panel/crm/accion', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ cliente: c.nombre, campania: campania }, campos || {}))
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo)
     });
   }
+  function guardarContacto(c, campania, campos) {
+    return enviar(Object.assign({ cliente: c.nombre, campania: campania }, campos || {}));
+  }
+  // Lo que sabe hacer el script del CRM que está publicado (el viejo no manda esta lista).
+  function puede(funcion) { return ((datos && datos.funciones) || []).indexOf(funcion) >= 0; }
 
   function cargar() {
     if (cargando) return Promise.resolve();
@@ -127,9 +138,7 @@
 
   function render() {
     if (!datos) return;
-    var res = datos.resumen || {};
-    r('estado').textContent = 'Semana en curso: ' + datos.semanaEnCurso + ' · ' + datos.total + ' clientes · ' +
-      'fieles ' + (res['Fiel'] || 0) + ' · atrasados ' + (res['Atrasado'] || 0) + ' · perdidos ' + (res['Habitual perdido'] || 0);
+    r('estado').textContent = 'Semana en curso: ' + datos.semanaEnCurso;
 
     var av = datos.avisos || {}, partes = [];
     if (av.sinCliente) partes.push('Hay <b>' + av.sinCliente + '</b> pedido(s) sin cliente en la columna N del Libro Diario: no se cuentan hasta que los completes.');
@@ -137,10 +146,10 @@
     r('avisos').innerHTML = partes.join('<br>');
     r('avisos').classList.toggle('hidden', !partes.length);
 
-    renderEscribir(); renderDifusion(); renderTodos(); renderRespuestas();
+    renderSemana(); renderDifusion(); renderTodos(); renderRespuestas();
   }
 
-  /* ---------- Para escribir ---------- */
+  /* ---------- La lista de la semana ---------- */
   function indiceDe(c) { return datos.clientes.indexOf(c); }
 
   function stats(c) {
@@ -151,127 +160,172 @@
     return partes.join(' · ');
   }
 
-  function tarjetaEscribir(c, campania) {
-    var i = indiceDe(c);
-    var tend = c.tendencia === 'Baja' ? ' <span class="badge rojo">consume menos</span>' : '';
-    var accion;
-    if (pendiente[c.nombre] === campania) {
-      accion = '<div class="confirma">¿Mandaste el mensaje?' +
-        '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(campania) + '">Sí, lo mandé</button>' +
-        '<button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button>' +
-        '<button class="btn ghost sm" type="button" data-acc="reabrir" data-i="' + i + '" data-c="' + esc(campania) + '">Abrir WhatsApp de nuevo</button></div></div>';
-    } else {
-      accion = '<button class="btn wa" type="button" data-acc="escribir" data-i="' + i + '" data-c="' + esc(campania) + '">' +
-        (c.whatsapp ? 'Escribir por WhatsApp' : 'Abrir WhatsApp con el mensaje') + '</button>' +
-        (c.whatsapp ? '' : '<div class="falta" style="margin-top:8px">Todavía no tiene el WhatsApp cargado en la Ficha: se abre WhatsApp con el mensaje listo y elegís el contacto vos.</div>');
+  function esCampania(x) { return x.campania === 'Pedir opinión' || x.campania === '¿Pasó algo?' || x.campania === 'Opinión nuevo'; }
+  function diasDesde(x) { return (hoyMs() - fechaAMs(x.fecha)) / 86400000; }
+  function buscarRecien(nombre) { return recien.filter(function (e) { return e.nombre === nombre; })[0]; }
+  function quitarRecien(nombre) { recien = recien.filter(function (e) { return e.nombre !== nombre; }); }
+  function porGasto(a, b) { return b.gastado - a.gastado; }
+
+  // A quién conviene escribirle, en orden: nuevos, los que dejaron de pedir y los fieles.
+  function candidatos() {
+    var nuevos = [], perdidos = [], fieles = [];
+    datos.clientes.forEach(function (c) {
+      if (c.puedeEscribir !== 'Sí' || buscarRecien(c.nombre)) return;
+      // Primer y único pedido en la semana en curso: todavía no recibió las viandas.
+      var sinRecibir = c.yaPidio && c.pedidos === 1;
+      if (c.opinionNuevo && !sinRecibir && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
+      else if (c.segmento === 'Habitual perdido' && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
+      else if (c.segmento === 'Fiel' && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
+    });
+    function armar(lista, campania, icono, motivo) {
+      return lista.sort(porGasto).map(function (c) { return { c: c, campania: campania, icono: icono, motivo: motivo(c) }; });
     }
-    return '<div class="card"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(stats(c)) + '</div></div>' +
-      '<span class="badge seg ' + CLASE_SEG[c.segmento] + '">' + esc(c.segmento) + '</span></div>' + (tend ? '<div style="margin-top:6px">' + tend + '</div>' : '') +
-      '<div style="margin-top:10px">' + accion + '</div></div>';
+    return armar(nuevos, 'Opinión nuevo', '🆕', function () { return 'Primera compra'; }).concat(
+      armar(perdidos, '¿Pasó algo?', '💤', function (c) { return c.desdeUltimo ? 'Hace ' + c.desdeUltimo + ' sem. que no pide' : 'Dejó de pedir'; }),
+      armar(fieles, 'Pedir opinión', '⭐', function () { return 'Pide seguido'; }));
   }
 
-  function listaCampania(titulo, ayuda, campania, clientes) {
-    return '<h3 class="seccion">' + esc(titulo) + ' <span class="pill gris">' + clientes.length + '</span></h3>' +
-      '<div class="sub" style="margin-bottom:10px">' + ayuda + '</div>' +
-      (clientes.length ? clientes.map(function (c) { return tarjetaEscribir(c, campania); }).join('') :
-        '<div class="empty">No hay nadie para escribirle por ahora. 🙌</div>');
+  // Cuántas personas ya se escribieron en los últimos 7 días (para no pasar del cupo).
+  function escritosEstaSemana() {
+    var nombres = {};
+    datos.clientes.forEach(function (c) {
+      if ((c.contactos || []).some(function (x) { return esCampania(x) && !tieneRespuesta(x) && diasDesde(x) < 7; })) nombres[c.nombre] = true;
+    });
+    recien.forEach(function (e) { if (e.estado !== 'confirmar') nombres[e.nombre] = true; });
+    return Object.keys(nombres).length;
   }
 
-  function formularioHtml(c, campania) {
-    var nuevo = campania === 'Opinión nuevo';
-    var op = campania === 'Pedir opinión' || nuevo;
-    function campo(clave, etiqueta, ph) {
-      return '<label class="f">' + etiqueta + '<textarea rows="2" data-f="' + clave + '" placeholder="' + esc(ph || '') + '"></textarea></label>';
+  function estadoEnvio(c) {
+    var e = buscarRecien(c.nombre), i = indiceDe(c);
+    if (!e) return '';
+    if (e.estado === 'guardando') return '<div class="meta" style="margin-top:8px">Anotando…</div>';
+    if (e.estado === 'confirmar') {
+      return '<div class="confirma">¿Mandaste el mensaje?<div class="chips" style="margin-bottom:0">' +
+        '<button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '">Sí, lo mandé</button>' +
+        '<button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">No</button>' +
+        '<button class="btn ghost sm" type="button" data-acc="reabrir" data-i="' + i + '">Abrir WhatsApp de nuevo</button></div></div>';
     }
-    var selector = '<label class="f">Campaña<select data-f="campania">' + datos.campanias.map(function (x) {
-      return '<option' + (x === campania ? ' selected' : '') + '>' + esc(x) + '</option>';
-    }).join('') + '</select></label>';
-    var campos = '';
-    if (nuevo) {
-      campos = campo('favoritas', 'Qué le pareció de las viandas', 'Porción, sabor, presentación…') +
-        campo('noGusto', 'Qué no le gustó') +
-        campo('llegada', 'Servicio: entrega y atención') +
-        campo('problema', 'Algún problema') + campo('mejorar', 'Qué mejoraría') + campo('comentario', 'Comentario');
-    } else {
-      campos = (op ? campo('llegada', 'Cómo llegan las viandas', 'Gusto, sabor, puntualidad, estado…') +
-            campo('favoritas', 'Las que más le gustaron') + campo('noGusto', 'Las que no le gustaron') : '') +
-        campo('problema', 'Algún problema') +
-        campo('mejorar', 'Qué mejoraría') +
-        campo('comentario', op ? 'Comentario' : 'Qué contó / motivo', op ? '' : 'Por qué dejó de pedir, lo que haya dicho…');
-    }
-    return '<div class="formu" data-form="' + esc(c.nombre) + '">' +
-      '<div class="meta" style="font-weight:700;margin-bottom:6px">Anotar lo que respondió ' + esc(primerNombre(c.nombre)) + '</div>' + selector + campos +
-      '<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="guardar" data-i="' + indiceDe(c) + '">Guardar respuesta</button>' +
+    return '<div class="confirma row"><span>Enviado ✓</span>' +
+      (puede('deshacer') ? '<button class="btn ghost sm" type="button" data-acc="deshacer" data-i="' + i + '">Deshacer</button>' : '') + '</div>';
+  }
+
+  function telefonoHtml(c) {
+    if (c.whatsapp) return '';
+    if (!puede('telefono')) return '<div class="meta" style="margin-top:6px">Sin número: elegís el contacto en WhatsApp.</div>';
+    return '<div class="tel"><input type="tel" inputmode="tel" data-tel="' + esc(c.nombre) + '" value="' + esc(telEscrito[c.nombre] || '') + '" ' +
+      'placeholder="Falta el número: pegalo acá" aria-label="WhatsApp de ' + esc(c.nombre) + '">' +
+      '<button class="btn dark sm" type="button" data-acc="telefono" data-i="' + indiceDe(c) + '">Guardar</button></div>';
+  }
+
+  function fila(c, campania, icono, motivo) {
+    var enviado = buscarRecien(c.nombre);
+    return '<div class="card fila"><div class="row"><div><div class="name">' + icono + ' ' + esc(c.nombre) + '</div><div class="meta">' + esc(motivo) + '</div></div>' +
+      (enviado ? '' : '<button class="btn wa" type="button" data-acc="escribir" data-i="' + indiceDe(c) + '" data-c="' + esc(campania) + '">WhatsApp</button>') + '</div>' +
+      (enviado ? estadoEnvio(c) : telefonoHtml(c)) + '</div>';
+  }
+
+  function formularioHtml(c) {
+    return '<div class="formu"><label class="f">Lo que te contestó ' + esc(primerNombre(c.nombre)) +
+      '<textarea rows="4" data-f="respuesta" placeholder="Pegá o escribí su respuesta…">' + esc(formulario.texto) + '</textarea></label>' +
+      '<div class="chips" style="margin:0"><button class="btn wa sm" type="button" style="width:auto" data-acc="guardar" data-i="' + indiceDe(c) + '">Guardar</button>' +
       '<button class="btn ghost sm" type="button" data-acc="cancelar">Cancelar</button></div></div>';
   }
 
-  function renderEscribir() {
-    var fieles = [], perdidos = [], nuevos = [], esperando = [];
-    datos.clientes.forEach(function (c) {
-      var puede = c.puedeEscribir === 'Sí';
-      if (c.segmento === 'Fiel' && puede && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
-      if (c.segmento === 'Habitual perdido' && puede && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
-      // Primer y único pedido en la semana en curso: todavía no recibió las viandas.
-      var sinRecibir = c.yaPidio && c.pedidos === 1;
-      if (c.opinionNuevo && !sinRecibir && puede && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
+  function renderSemana() {
+    var todos = candidatos();
+    var escritos = escritosEstaSemana();
+    var visibles = todos.slice(0, Math.max(0, CUPO - escritos));
+    var quedan = todos.length - visibles.length;
 
-      // Contactados hace poco y todavía sin respuesta anotada
-      var u = (c.contactos || [])[0];
-      if (u && (u.campania === 'Pedir opinión' || u.campania === '¿Pasó algo?' || u.campania === 'Opinión nuevo') &&
-          (hoyMs() - fechaAMs(u.fecha)) / 86400000 <= 60 && !c.contactos.some(tieneRespuesta)) esperando.push(c);
-    });
+    var titulo = visibles.length ? 'Para escribir esta semana <span class="pill">' + visibles.length + '</span>' :
+      (escritos ? 'Listo por esta semana 🎉' : 'No hay nadie para escribirle por ahora 🙌');
+    var ayuda = [];
+    if (escritos) ayuda.push('Ya escribiste a ' + escritos + ' esta semana.');
+    if (quedan) ayuda.push('Quedan ' + quedan + ' para más adelante.');
 
-    var total = fieles.length + perdidos.length + nuevos.length;
-    r('pill').textContent = total; r('pill').classList.toggle('hidden', !total);
+    var html = '<h3 class="seccion">' + titulo + '</h3>' +
+      (ayuda.length ? '<div class="sub" style="margin-bottom:10px">' + ayuda.join(' ') + '</div>' : '') +
+      visibles.map(function (x) { return fila(x.c, x.campania, x.icono, x.motivo); }).join('');
 
-    var espera = esperando.length ?
-      '<h3 class="seccion">Esperando respuesta <span class="pill gris">' + esperando.length + '</span></h3>' +
-      '<div class="sub" style="margin-bottom:10px">Les escribiste y todavía no anotaste qué contestaron. Cuando te respondan, tocá <b>Anotar respuesta</b>.</div>' +
-      esperando.map(function (c) {
-        var u = c.contactos[0];
-        return '<div class="card"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">' + esc(u.campania) + ' · le escribiste el ' + esc(u.fecha) + '</div></div>' +
-          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + indiceDe(c) + '" data-c="' + esc(u.campania) + '">Anotar respuesta</button></div>' +
-          (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') + '</div>';
-      }).join('') : '';
-
-    var ayudaNuevos = datos.nuevosDesde ?
-      'Compraron por primera vez desde ' + esc(datos.nuevosDesde.toLowerCase()) + ' y ya recibieron las viandas. Quedan acá hasta que les escribas.' :
-      'Hicieron su primer pedido hace poco. Una vez que probaron las viandas, contale que te cuenten qué les pareció.';
     var sinFicha = datos.nuevosSinFicha || [];
-    if (sinFicha.length) ayudaNuevos += '<br><b>Faltan en la lista</b> (completá “Cliente (ficha)” en el Libro Diario): ' + esc(sinFicha.join(', ')) + '.';
+    if (sinFicha.length) {
+      html += '<div class="falta">Compraron por primera vez y les falta “Cliente (ficha)” en el Libro Diario: <b>' + esc(sinFicha.join(', ')) + '</b>.</div>';
+    }
 
-    r('s-escribir').innerHTML =
-      listaCampania('Fieles: pedir opinión', 'Piden con regularidad y están al día. Se les escribe una sola vez cada ' + DIAS_REPETIR + ' días. Los que más gastaron van primero.', 'Pedir opinión', fieles) +
-      listaCampania('Nuevos: pedir opinión', ayudaNuevos, 'Opinión nuevo', nuevos) +
-      listaCampania('Habitual perdido: ¿pasó algo?', 'Pedían con regularidad y dejaron de hacerlo. Los que más gastaron van primero.', '¿Pasó algo?', perdidos) +
-      espera;
+    var enviados = recien.map(function (e) { return datos.clientes.filter(function (c) { return c.nombre === e.nombre; })[0]; }).filter(Boolean);
+    if (enviados.length) {
+      html += '<h3 class="seccion">Recién enviados</h3>' +
+        enviados.map(function (c) { return fila(c, buscarRecien(c.nombre).campania, '💬', 'Mensaje de ' + buscarRecien(c.nombre).campania); }).join('');
+    }
+
+    var esperando = datos.clientes.filter(function (c) {
+      var u = (c.contactos || [])[0];
+      return !buscarRecien(c.nombre) && u && esCampania(u) && diasDesde(u) <= 60 && !c.contactos.some(tieneRespuesta);
+    });
+    if (esperando.length) {
+      html += '<button class="btn ghost plegar" type="button" data-acc="espera" aria-expanded="' + esperaAbierta + '">' +
+        (esperaAbierta ? '▾' : '▸') + ' Esperando respuesta (' + esperando.length + ')</button>';
+      if (esperaAbierta) {
+        html += esperando.map(function (c) {
+          var u = c.contactos[0], abierta = formulario && formulario.nombre === c.nombre;
+          return '<div class="card fila"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">Le escribiste el ' + esc(u.fecha) + '</div></div>' +
+            (abierta ? '' : '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + indiceDe(c) + '" data-c="' + esc(u.campania) + '">Anotar</button>') + '</div>' +
+            (abierta ? formularioHtml(c) : '') + '</div>';
+        }).join('');
+      }
+    }
+
+    html += '<button class="btn ghost plegar" type="button" data-acc="mas">Más: difusión, todos los clientes y respuestas ›</button>';
+    r('s-semana').innerHTML = html;
   }
 
+  function redibujar() { renderSemana(); renderTodos(); }
+
+  function anotarEnvio(c, e) {
+    e.estado = 'guardando';
+    redibujar();
+    guardarContacto(c, e.campania)
+      .then(function () { e.estado = 'enviado'; redibujar(); return cargar(); })
+      .catch(function (err) {
+        quitarRecien(c.nombre); redibujar();
+        if (!err.vencida) toast('No quedó anotado: ' + err.message);
+      });
+  }
+
+  // Un toque: abre WhatsApp y lo deja anotado (con "Deshacer"). Con el script viejo, primero pregunta.
   function escribir(c, campania) {
     abrirWhatsApp(c.whatsapp, mensajePara(c, campania));
-    pendiente[c.nombre] = campania;
-    renderEscribir(); renderTodos();
+    if (buscarRecien(c.nombre)) return;
+    var e = { nombre: c.nombre, campania: campania, estado: 'confirmar' };
+    recien.push(e);
+    if (puede('deshacer')) anotarEnvio(c, e); else redibujar();
   }
 
-  function confirmarEnvio(c, campania) {
-    guardarContacto(c, campania)
-      .then(function () { delete pendiente[c.nombre]; toast('Anotado: le escribiste a ' + primerNombre(c.nombre)); return cargar(); })
-      .catch(function (e) { if (!e.vencida) toast(e.message); });
+  function deshacer(c, boton) {
+    var e = buscarRecien(c.nombre);
+    if (!e) return;
+    boton.disabled = true;
+    enviar({ accion: 'deshacer', cliente: c.nombre, campania: e.campania })
+      .then(function () { quitarRecien(c.nombre); toast('Listo, lo saqué de los enviados'); redibujar(); return cargar(); })
+      .catch(function (err) { boton.disabled = false; if (!err.vencida) toast(err.message); });
   }
 
-  function guardarRespuesta(c) {
-    var cont = Array.prototype.filter.call(r('s-' + sub).querySelectorAll('[data-form]'), function (x) { return x.dataset.form === c.nombre; })[0];
-    if (!cont) return;
-    var campos = {};
-    Array.prototype.forEach.call(cont.querySelectorAll('[data-f]'), function (x) { campos[x.dataset.f] = x.value.trim(); });
-    var campania = campos.campania; delete campos.campania;
-    var hay = Object.keys(campos).some(function (k) { return campos[k]; });
-    if (!hay && !confirm('No escribiste ninguna respuesta. ¿Guardar igual solo como contacto?')) return;
-    var boton = cont.querySelector('[data-acc="guardar"]');
+  function guardarTelefono(c, boton) {
+    var numeroTel = String(telEscrito[c.nombre] || '').trim();
+    if (numeroTel.replace(/\D/g, '').length < 8) { toast('Escribí el número con característica'); return; }
     boton.disabled = true; boton.textContent = 'Guardando…';
-    guardarContacto(c, campania, campos)
-      .then(function () { formulario = null; delete pendiente[c.nombre]; toast('Respuesta de ' + primerNombre(c.nombre) + ' guardada'); return cargar(); })
-      .catch(function (e) { boton.disabled = false; boton.textContent = 'Guardar respuesta'; if (!e.vencida) toast(e.message); });
+    enviar({ accion: 'telefono', cliente: c.nombre, whatsapp: numeroTel })
+      .then(function () { c.whatsapp = numeroTel; delete telEscrito[c.nombre]; toast('Número guardado en la Ficha'); redibujar(); })
+      .catch(function (err) { boton.disabled = false; boton.textContent = 'Guardar'; if (!err.vencida) toast(err.message); });
+  }
+
+  function guardarRespuesta(c, boton) {
+    var texto = String((formulario && formulario.texto) || '').trim();
+    if (!texto) { toast('Escribí qué te contestó'); return; }
+    boton.disabled = true; boton.textContent = 'Guardando…';
+    guardarContacto(c, formulario.campania, { comentario: texto })
+      .then(function () { formulario = null; quitarRecien(c.nombre); toast('Respuesta de ' + primerNombre(c.nombre) + ' guardada'); return cargar(); })
+      .catch(function (e) { boton.disabled = false; boton.textContent = 'Guardar'; if (!e.vencida) toast(e.message); });
   }
 
   /* ---------- Todos ---------- */
@@ -323,8 +377,8 @@
           (c.opinionNuevo ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
           '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
           (c.yaPidio ? '<div class="meta" style="margin:8px 0 0">Ya pidió esta semana.</div>' : (c.difusionActual ? '<div class="meta" style="margin:8px 0 0">Difusión esta semana: <b>' + esc(c.difusionActual.grupo) + '</b>' + (c.difusionActual.prob ? ' (≈' + c.difusionActual.prob + '%)' : '') + ' · ' + esc(c.difusionActual.motivo) + '</div>' : '')) +
-        (pendiente[c.nombre] ? '<div class="confirma">¿Mandaste el mensaje?<div class="chips"><button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '" data-c="' + esc(pendiente[c.nombre]) + '">Sí, lo mandé</button><button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">Todavía no</button></div></div>' : '') +
-        (formulario && formulario.nombre === c.nombre ? formularioHtml(c, formulario.campania) : '') +
+        estadoEnvio(c) +
+        (formulario && formulario.nombre === c.nombre ? formularioHtml(c) : '') +
         '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
     }
     return '<div class="card cl ' + (abiertoEste ? 'open' : '') + '" data-nombre="' + esc(c.nombre) + '">' +
@@ -414,11 +468,11 @@
     var lista = datos.respuestas || [];
     r('pill-resp').textContent = lista.length; r('pill-resp').classList.toggle('hidden', !lista.length);
     if (!lista.length) {
-      r('s-respuestas').innerHTML = '<div class="empty">Todavía no anotaste respuestas. Cuando un cliente te conteste, tocá <b>Anotar respuesta</b>.</div>';
+      r('s-respuestas').innerHTML = '<div class="empty">Todavía no anotaste respuestas. Cuando un cliente te conteste, anotalo en <b>Esperando respuesta</b>.</div>';
       return;
     }
     var grupos = [['Cómo llegan las viandas', 'llegada'], ['Las que más les gustaron', 'favoritas'], ['Las que no les gustaron', 'noGusto'],
-      ['Problemas', 'problema'], ['Qué mejorarían', 'mejorar'], ['Comentarios y motivos', 'comentario']];
+      ['Problemas', 'problema'], ['Qué mejorarían', 'mejorar'], ['Lo que contestaron', 'comentario']];
     r('s-respuestas').innerHTML =
       '<div class="sub" style="margin-bottom:10px">Todo lo que respondieron, ordenado por tema. ' + lista.length + ' respuesta(s) anotadas.</div>' +
       grupos.map(function (g) {
@@ -435,7 +489,13 @@
   function elegirSub(s) {
     sub = s;
     Array.prototype.forEach.call(raiz.querySelectorAll('.stab'), function (b) { b.classList.toggle('on', b.dataset.sub === s); });
-    ['escribir', 'difusion', 'todos', 'respuestas'].forEach(function (t) { r('s-' + t).classList.toggle('hidden', t !== s); });
+    ['difusion', 'todos', 'respuestas'].forEach(function (t) { r('s-' + t).classList.toggle('hidden', t !== s); });
+  }
+  function elegirVista(v) {
+    vista = v;
+    r('s-semana').classList.toggle('hidden', v !== 'semana');
+    r('mas').classList.toggle('hidden', v !== 'mas');
+    window.scrollTo(0, 0);
   }
 
   Panel.registrar({
@@ -460,12 +520,18 @@
           var cliente = datos && datos.clientes[Number(b.dataset.i)];  // (en 'copiar' no se usa)
           switch (b.dataset.acc) {
             case 'recargar': cargar(); break;
-            case 'escribir': case 'reabrir': escribir(cliente, b.dataset.c); break;
-            case 'mande': confirmarEnvio(cliente, b.dataset.c); break;
-            case 'nomande': delete pendiente[cliente.nombre]; renderEscribir(); renderTodos(); break;
-            case 'responder': formulario = { nombre: cliente.nombre, campania: b.dataset.c }; abierto = cliente.nombre; renderEscribir(); renderTodos(); break;
-            case 'guardar': guardarRespuesta(cliente); break;
-            case 'cancelar': formulario = null; renderEscribir(); renderTodos(); break;
+            case 'mas': elegirVista('mas'); break;
+            case 'volver': elegirVista('semana'); break;
+            case 'espera': esperaAbierta = !esperaAbierta; renderSemana(); break;
+            case 'escribir': escribir(cliente, b.dataset.c); break;
+            case 'reabrir': abrirWhatsApp(cliente.whatsapp, mensajePara(cliente, buscarRecien(cliente.nombre).campania)); break;
+            case 'mande': anotarEnvio(cliente, buscarRecien(cliente.nombre)); break;
+            case 'nomande': quitarRecien(cliente.nombre); redibujar(); break;
+            case 'deshacer': deshacer(cliente, b); break;
+            case 'telefono': guardarTelefono(cliente, b); break;
+            case 'responder': formulario = { nombre: cliente.nombre, campania: b.dataset.c, texto: '' }; abierto = cliente.nombre; redibujar(); break;
+            case 'guardar': guardarRespuesta(cliente, b); break;
+            case 'cancelar': formulario = null; redibujar(); break;
             case 'copiar': copiarGrupo(b.dataset.g, b.dataset.t); break;
           }
           return;
@@ -478,9 +544,14 @@
           renderTodos();
         }
       });
-      raiz.addEventListener('input', function (e) { if (e.target.matches('[data-r="buscar"]')) renderTodos(); });
+      raiz.addEventListener('input', function (e) {
+        var t = e.target;
+        if (t.matches('[data-r="buscar"]')) renderTodos();
+        else if (t.matches('[data-tel]')) telEscrito[t.dataset.tel] = t.value;
+        else if (t.matches('[data-f="respuesta"]') && formulario) formulario.texto = t.value;
+      });
     },
     mostrar: function () { if (!datos || Date.now() - ultimaCarga > 30000) cargar(); },
-    salir: function () { datos = null; semDif = 'actual'; abierto = null; formulario = null; pendiente = {}; ultimaCarga = 0; }
+    salir: function () { datos = null; semDif = 'actual'; abierto = null; formulario = null; recien = []; telEscrito = {}; esperaAbierta = false; vista = 'semana'; ultimaCarga = 0; }
   });
 })();
