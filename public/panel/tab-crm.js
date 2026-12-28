@@ -31,8 +31,14 @@
     '• Entrega \n' +
     '• Atención\n\n' +
     'Este mensajito lo mandamos siempre a todos los clientes nuevos de aibeh para conocer su experiencia💚 Y seguir mejorando día a día🥳🔥';
+  // Para volver a escribir a quien había tenido una queja.
+  MENSAJES['Queja'] =
+    'Buenasss {nombre}! Acá Bauti de AIBEH 😊\n\nQuería saber si quedó todo bien con lo que nos contaste. Cualquier cosa avisame, nos ayuda un montón para mejorar ❤️';
+  // Días hasta volver a escribirle, según cómo fue la última vez.
+  var PLAZOS = { 'Positivo': 90, 'Negativo': 60, 'Queja': 14, 'Sin respuesta': 90 };
+  var PLAZO_COMUN = 90;          // contactos anotados sin resultado
+  var RESULTADOS = [['Positivo', '👍 Positivo'], ['Negativo', '👎 Negativo'], ['Queja', '⚠️ Queja'], ['Sin respuesta', 'No contestó aún']];
   var CAMPANIA_DE = { 'Fiel': 'Pedir opinión', 'Habitual perdido': '¿Pasó algo?' };
-  var DIAS_REPETIR = 90;   // a quien ya se le hizo esa campaña hace menos de esto, no se le vuelve a ofrecer
   var SEGMENTOS = ['Habitual perdido', 'Atrasado', 'Fiel', 'Nuevo', 'Ocasional'];
   var CLASE_SEG = { 'Habitual perdido': 'perdido', 'Atrasado': 'atrasado', 'Fiel': 'fiel', 'Nuevo': 'nuevo', 'Ocasional': 'ocasional' };
 
@@ -41,12 +47,12 @@
   var CUPO = 10;                 // como mucho esta cantidad de mensajes por semana
   var vista = 'semana';          // semana | mas
   var sub = 'difusion';          // dentro de "Más": difusion | todos | respuestas
-  var recien = [];               // escritos en esta visita: { nombre, campania, estado: confirmar | guardando | enviado }
+  var recien = [];               // anotados en esta visita: { nombre, campania, fecha, resultado, texto, fila, nuevo }
   var telEscrito = {};           // nombre -> número a medio escribir
   var esperaAbierta = false;
   var filtro = 'Todos';          // segmento elegido en "Todos"
   var abierto = null;            // cliente con el detalle abierto (nombre)
-  var formulario = null;         // { nombre, campania, texto }: cuadro de respuesta abierto
+  var formulario = null;         // { nombre, campania, fecha, resultado, texto, fila }: cuadro "Enviado" abierto
   var semDif = 'actual';         // difusión: 'actual' (la semana que se está vendiendo) o 'siguiente'
   var ultimaCarga = 0, cargando = false, toastT = null;
 
@@ -106,11 +112,17 @@
     return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : 0;
   }
   function hoyMs() { return fechaAMs(datos && datos.hoy) || Date.now(); }
-  // ¿Ya se le hizo esta campaña hace menos de DIAS_REPETIR días?
-  function campaniaReciente(c, campania) {
-    return (c.contactos || []).some(function (x) {
-      return x.campania === campania && (hoyMs() - fechaAMs(x.fecha)) / 86400000 < DIAS_REPETIR;
-    });
+  function dosCifras(n) { return ('0' + n).slice(-2); }
+  function ddmmaaaa(ms) { var d = new Date(ms); return dosCifras(d.getDate()) + '/' + dosCifras(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function aIso(txt) { var p = String(txt || '').split('/'); return p.length === 3 ? p[2] + '-' + dosCifras(p[1]) + '-' + dosCifras(p[0]) : ''; }
+  function deIso(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+  function plazo(resultado) { return PLAZOS[resultado] || PLAZO_COMUN; }
+  function proximoAviso(fecha, resultado) {
+    var ms = fechaAMs(fecha);
+    if (!ms) return '';
+    var d = new Date(ms);
+    d.setDate(d.getDate() + plazo(resultado));
+    return ddmmaaaa(d.getTime());
   }
   function tieneRespuesta(x) { return !!(x.llegada || x.favoritas || x.noGusto || x.problema || x.mejorar || x.comentario); }
 
@@ -160,53 +172,48 @@
     return partes.join(' · ');
   }
 
-  function esCampania(x) { return x.campania === 'Pedir opinión' || x.campania === '¿Pasó algo?' || x.campania === 'Opinión nuevo'; }
-  function diasDesde(x) { return (hoyMs() - fechaAMs(x.fecha)) / 86400000; }
+  function ultimo(c) { return (c.contactos || [])[0]; }   // vienen del más nuevo al más viejo
+  function diasDesde(x) { return Math.round((hoyMs() - fechaAMs(x.fecha)) / 86400000); }
   function buscarRecien(nombre) { return recien.filter(function (e) { return e.nombre === nombre; })[0]; }
   function quitarRecien(nombre) { recien = recien.filter(function (e) { return e.nombre !== nombre; }); }
-  function porGasto(a, b) { return b.gastado - a.gastado; }
+  function porGasto(a, b) { return b.c.gastado - a.c.gastado; }
 
-  // A quién conviene escribirle, en orden: nuevos, los que dejaron de pedir y los fieles.
+  // A quién conviene escribirle, en orden: quejas a revisar, nuevos, a quienes ya toca volver a escribir,
+  // los que dejaron de pedir y los fieles.
   function candidatos() {
-    var nuevos = [], perdidos = [], fieles = [];
+    var quejas = [], nuevos = [], volver = [], perdidos = [], fieles = [];
     datos.clientes.forEach(function (c) {
-      if (c.puedeEscribir !== 'Sí' || buscarRecien(c.nombre)) return;
+      if (buscarRecien(c.nombre) || /^No \(Ficha/.test(c.puedeEscribir)) return;
+      var u = ultimo(c);
+      if (u) {
+        if (diasDesde(u) < plazo(u.resultado)) return;
+        var queja = u.resultado === 'Queja';
+        var campania = c.segmento === 'Habitual perdido' ? '¿Pasó algo?' : 'Pedir opinión';
+        (queja ? quejas : volver).push({
+          c: c, campania: campania, mensaje: queja ? 'Queja' : campania, icono: queja ? '⚠️' : '🔁',
+          motivo: (queja ? 'Ver si se resolvió la queja' : 'Volver a escribirle') + ' · la última vez fue el ' + u.fecha
+        });
+        return;
+      }
+      if (c.puedeEscribir !== 'Sí') return;
       // Primer y único pedido en la semana en curso: todavía no recibió las viandas.
       var sinRecibir = c.yaPidio && c.pedidos === 1;
-      if (c.opinionNuevo && !sinRecibir && !(c.contactos || []).some(function (x) { return x.campania === 'Opinión nuevo'; })) nuevos.push(c);
-      else if (c.segmento === 'Habitual perdido' && !campaniaReciente(c, '¿Pasó algo?')) perdidos.push(c);
-      else if (c.segmento === 'Fiel' && !campaniaReciente(c, 'Pedir opinión')) fieles.push(c);
+      function sumar(lista, camp, icono, motivo) { lista.push({ c: c, campania: camp, mensaje: camp, icono: icono, motivo: motivo }); }
+      if (c.opinionNuevo && !sinRecibir) sumar(nuevos, 'Opinión nuevo', '🆕', 'Primera compra');
+      else if (c.segmento === 'Habitual perdido') sumar(perdidos, '¿Pasó algo?', '💤', c.desdeUltimo ? 'Hace ' + c.desdeUltimo + ' sem. que no pide' : 'Dejó de pedir');
+      else if (c.segmento === 'Fiel') sumar(fieles, 'Pedir opinión', '⭐', 'Pide seguido');
     });
-    function armar(lista, campania, icono, motivo) {
-      return lista.sort(porGasto).map(function (c) { return { c: c, campania: campania, icono: icono, motivo: motivo(c) }; });
-    }
-    return armar(nuevos, 'Opinión nuevo', '🆕', function () { return 'Primera compra'; }).concat(
-      armar(perdidos, '¿Pasó algo?', '💤', function (c) { return c.desdeUltimo ? 'Hace ' + c.desdeUltimo + ' sem. que no pide' : 'Dejó de pedir'; }),
-      armar(fieles, 'Pedir opinión', '⭐', function () { return 'Pide seguido'; }));
+    return { quejas: quejas.sort(porGasto), resto: nuevos.sort(porGasto).concat(volver.sort(porGasto), perdidos.sort(porGasto), fieles.sort(porGasto)) };
   }
 
   // Cuántas personas ya se escribieron en los últimos 7 días (para no pasar del cupo).
   function escritosEstaSemana() {
     var nombres = {};
     datos.clientes.forEach(function (c) {
-      if ((c.contactos || []).some(function (x) { return esCampania(x) && !tieneRespuesta(x) && diasDesde(x) < 7; })) nombres[c.nombre] = true;
+      if ((c.contactos || []).some(function (x) { var d = diasDesde(x); return d >= 0 && d < 7; })) nombres[c.nombre] = true;
     });
-    recien.forEach(function (e) { if (e.estado !== 'confirmar') nombres[e.nombre] = true; });
+    recien.forEach(function (e) { if (diasDesde(e) < 7) nombres[e.nombre] = true; });
     return Object.keys(nombres).length;
-  }
-
-  function estadoEnvio(c) {
-    var e = buscarRecien(c.nombre), i = indiceDe(c);
-    if (!e) return '';
-    if (e.estado === 'guardando') return '<div class="meta" style="margin-top:8px">Anotando…</div>';
-    if (e.estado === 'confirmar') {
-      return '<div class="confirma">¿Mandaste el mensaje?<div class="chips" style="margin-bottom:0">' +
-        '<button class="btn wa sm" type="button" style="width:auto" data-acc="mande" data-i="' + i + '">Sí, lo mandé</button>' +
-        '<button class="btn ghost sm" type="button" data-acc="nomande" data-i="' + i + '">No</button>' +
-        '<button class="btn ghost sm" type="button" data-acc="reabrir" data-i="' + i + '">Abrir WhatsApp de nuevo</button></div></div>';
-    }
-    return '<div class="confirma row"><span>Enviado ✓</span>' +
-      (puede('deshacer') ? '<button class="btn ghost sm" type="button" data-acc="deshacer" data-i="' + i + '">Deshacer</button>' : '') + '</div>';
   }
 
   function telefonoHtml(c) {
@@ -217,25 +224,58 @@
       '<button class="btn dark sm" type="button" data-acc="telefono" data-i="' + indiceDe(c) + '">Guardar</button></div>';
   }
 
-  function fila(c, campania, icono, motivo) {
-    var enviado = buscarRecien(c.nombre);
-    return '<div class="card fila"><div class="row"><div><div class="name">' + icono + ' ' + esc(c.nombre) + '</div><div class="meta">' + esc(motivo) + '</div></div>' +
-      (enviado ? '' : '<button class="btn wa" type="button" data-acc="escribir" data-i="' + indiceDe(c) + '" data-c="' + esc(campania) + '">WhatsApp</button>') + '</div>' +
-      (enviado ? estadoEnvio(c) : telefonoHtml(c)) + '</div>';
+  function botones(c, campania, mensaje) {
+    var i = indiceDe(c);
+    return '<div class="acc"><button class="btn wa" type="button" data-acc="escribir" data-i="' + i + '" data-c="' + esc(mensaje) + '">WhatsApp</button>' +
+      '<button class="btn ghost" type="button" data-acc="enviado" data-i="' + i + '" data-c="' + esc(campania) + '">Enviado</button></div>';
+  }
+
+  function fila(x) {
+    var c = x.c, abierta = formulario && formulario.nombre === c.nombre;
+    return '<div class="card fila"><div class="row"><div><div class="name">' + x.icono + ' ' + esc(c.nombre) + '</div><div class="meta">' + esc(x.motivo) + '</div></div>' +
+      botones(c, x.campania, x.mensaje) + '</div>' + (abierta ? formularioHtml(c) : telefonoHtml(c)) + '</div>';
+  }
+
+  function textoProximo() {
+    if (!formulario.resultado) return '';
+    var fecha = proximoAviso(deIso(formulario.fecha), formulario.resultado);
+    return fecha ? 'Te vuelvo a avisar el ' + fecha + '.' : '';
   }
 
   function formularioHtml(c) {
-    return '<div class="formu"><label class="f">Lo que te contestó ' + esc(primerNombre(c.nombre)) +
-      '<textarea rows="4" data-f="respuesta" placeholder="Pegá o escribí su respuesta…">' + esc(formulario.texto) + '</textarea></label>' +
+    var nombre = esc(primerNombre(c.nombre)), completo = puede('resultado');
+    var etiqueta = !completo ? 'Lo que te contestó ' + nombre : formulario.resultado === 'Queja' ? '¿Qué pasó?' : 'Nota (opcional)';
+    return '<div class="formu">' +
+      (completo ?
+        '<label class="f">¿Cuándo le escribiste?<input type="date" data-f="fecha" value="' + esc(formulario.fecha) + '" max="' + aIso(datos.hoy) + '"></label>' +
+        '<div><div class="meta" style="margin-bottom:4px">¿Cómo fue?</div><div class="resultados">' + RESULTADOS.map(function (x) {
+          var on = formulario.resultado === x[0];
+          return '<button class="chipf ' + (on ? 'on' : '') + '" type="button" aria-pressed="' + on + '" data-acc="resultado" data-i="' + indiceDe(c) + '" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>' : '') +
+      '<label class="f">' + etiqueta + '<textarea rows="3" data-f="respuesta">' + esc(formulario.texto) + '</textarea></label>' +
+      (completo ? '<div class="meta proximo">' + textoProximo() + '</div>' : '') +
       '<div class="chips" style="margin:0"><button class="btn wa sm" type="button" style="width:auto" data-acc="guardar" data-i="' + indiceDe(c) + '">Guardar</button>' +
       '<button class="btn ghost sm" type="button" data-acc="cancelar">Cancelar</button></div></div>';
   }
 
+  function filaRecien(e) {
+    var c = datos.clientes.filter(function (x) { return x.nombre === e.nombre; })[0];
+    if (!c) return '';
+    var i = indiceDe(c), abierta = formulario && formulario.nombre === c.nombre;
+    var detalle = 'Enviado el ' + e.fecha + (e.resultado ? ' · ' + e.resultado + ' · te aviso el ' + proximoAviso(e.fecha, e.resultado) : '');
+    return '<div class="card fila"><div class="row"><div><div class="name">✓ ' + esc(c.nombre) + '</div><div class="meta">' + esc(detalle) + '</div></div>' +
+      (abierta ? '' : '<div class="acc">' +
+        (e.fila && puede('resultado') ? '<button class="btn ghost sm" type="button" data-acc="corregir" data-i="' + i + '">Corregir</button>' : '') +
+        (e.nuevo && puede('deshacer') ? '<button class="btn ghost sm" type="button" data-acc="deshacer" data-i="' + i + '">Deshacer</button>' : '') +
+      '</div>') + '</div>' + (abierta ? formularioHtml(c) : '') + '</div>';
+  }
+
   function renderSemana() {
-    var todos = candidatos();
+    var grupos = candidatos();
     var escritos = escritosEstaSemana();
-    var visibles = todos.slice(0, Math.max(0, CUPO - escritos));
-    var quedan = todos.length - visibles.length;
+    // Las quejas se muestran siempre; el resto completa el cupo.
+    var visibles = grupos.quejas.concat(grupos.resto.slice(0, Math.max(0, CUPO - escritos - grupos.quejas.length)));
+    var quedan = grupos.quejas.length + grupos.resto.length - visibles.length;
 
     var titulo = visibles.length ? 'Para escribir esta semana <span class="pill">' + visibles.length + '</span>' :
       (escritos ? 'Listo por esta semana 🎉' : 'No hay nadie para escribirle por ahora 🙌');
@@ -243,33 +283,30 @@
     if (escritos) ayuda.push('Ya escribiste a ' + escritos + ' esta semana.');
     if (quedan) ayuda.push('Quedan ' + quedan + ' para más adelante.');
 
-    var html = '<h3 class="seccion">' + titulo + '</h3>' +
+    var html = (puede('resultado') ? '' : '<div class="falta">Para anotar fecha y resultado falta pegar el archivo nuevo del CRM.</div>') +
+      '<h3 class="seccion">' + titulo + '</h3>' +
       (ayuda.length ? '<div class="sub" style="margin-bottom:10px">' + ayuda.join(' ') + '</div>' : '') +
-      visibles.map(function (x) { return fila(x.c, x.campania, x.icono, x.motivo); }).join('');
+      visibles.map(fila).join('');
 
     var sinFicha = datos.nuevosSinFicha || [];
     if (sinFicha.length) {
       html += '<div class="falta">Compraron por primera vez y les falta “Cliente (ficha)” en el Libro Diario: <b>' + esc(sinFicha.join(', ')) + '</b>.</div>';
     }
 
-    var enviados = recien.map(function (e) { return datos.clientes.filter(function (c) { return c.nombre === e.nombre; })[0]; }).filter(Boolean);
-    if (enviados.length) {
-      html += '<h3 class="seccion">Recién enviados</h3>' +
-        enviados.map(function (c) { return fila(c, buscarRecien(c.nombre).campania, '💬', 'Mensaje de ' + buscarRecien(c.nombre).campania); }).join('');
-    }
+    if (recien.length) html += '<h3 class="seccion">Recién anotados</h3>' + recien.map(filaRecien).join('');
 
     var esperando = datos.clientes.filter(function (c) {
-      var u = (c.contactos || [])[0];
-      return !buscarRecien(c.nombre) && u && esCampania(u) && diasDesde(u) <= 60 && !c.contactos.some(tieneRespuesta);
+      var u = ultimo(c);
+      return !buscarRecien(c.nombre) && u && (u.resultado === 'Sin respuesta' || (!u.resultado && !tieneRespuesta(u))) && diasDesde(u) <= 60;
     });
     if (esperando.length) {
       html += '<button class="btn ghost plegar" type="button" data-acc="espera" aria-expanded="' + esperaAbierta + '">' +
         (esperaAbierta ? '▾' : '▸') + ' Esperando respuesta (' + esperando.length + ')</button>';
       if (esperaAbierta) {
         html += esperando.map(function (c) {
-          var u = c.contactos[0], abierta = formulario && formulario.nombre === c.nombre;
+          var u = ultimo(c), abierta = formulario && formulario.nombre === c.nombre;
           return '<div class="card fila"><div class="row"><div><div class="name">' + esc(c.nombre) + '</div><div class="meta">Le escribiste el ' + esc(u.fecha) + '</div></div>' +
-            (abierta ? '' : '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + indiceDe(c) + '" data-c="' + esc(u.campania) + '">Anotar</button>') + '</div>' +
+            (abierta ? '' : '<div class="acc"><button class="btn dark sm" type="button" data-acc="responder" data-i="' + indiceDe(c) + '">Anotar respuesta</button></div>') + '</div>' +
             (abierta ? formularioHtml(c) : '') + '</div>';
         }).join('');
       }
@@ -281,32 +318,69 @@
 
   function redibujar() { renderSemana(); renderTodos(); }
 
-  function anotarEnvio(c, e) {
-    e.estado = 'guardando';
+  // Abre el cuadro "Enviado": nuevo (con la fecha de hoy) o sobre un contacto ya anotado.
+  function abrirFormulario(c, campania, previo) {
+    var res = previo && previo.resultado;
+    formulario = {
+      nombre: c.nombre, campania: previo ? previo.campania : campania,
+      fecha: aIso(previo ? previo.fecha : datos.hoy),
+      resultado: res && res !== 'Sin respuesta' ? res : '',
+      texto: previo ? (previo.texto || previo.problema || previo.comentario || '') : '',
+      fila: previo && previo.fila ? String(previo.fila) : ''
+    };
     redibujar();
-    guardarContacto(c, e.campania)
-      .then(function () { e.estado = 'enviado'; redibujar(); return cargar(); })
-      .catch(function (err) {
-        quitarRecien(c.nombre); redibujar();
-        if (!err.vencida) toast('No quedó anotado: ' + err.message);
-      });
   }
 
-  // Un toque: abre WhatsApp y lo deja anotado (con "Deshacer"). Con el script viejo, primero pregunta.
-  function escribir(c, campania) {
-    abrirWhatsApp(c.whatsapp, mensajePara(c, campania));
-    if (buscarRecien(c.nombre)) return;
-    var e = { nombre: c.nombre, campania: campania, estado: 'confirmar' };
-    recien.push(e);
-    if (puede('deshacer')) anotarEnvio(c, e); else redibujar();
+  function marcarEnviado(c, campania, boton) {
+    if (puede('resultado')) return abrirFormulario(c, campania);
+    // Con el script viejo solo se puede anotar que se le escribió hoy.
+    boton.disabled = true;
+    guardarContacto(c, campania)
+      .then(function () { quitarRecien(c.nombre); recien.push({ nombre: c.nombre, campania: campania, fecha: datos.hoy, nuevo: true }); redibujar(); return cargar(); })
+      .catch(function (e) { boton.disabled = false; if (!e.vencida) toast(e.message); });
+  }
+
+  function guardar(c, boton) {
+    var f = formulario;
+    if (!f) return;
+    var texto = String(f.texto || '').trim(), completo = puede('resultado'), campos;
+    if (completo) {
+      if (!f.fecha) { toast('Poné la fecha en que le escribiste'); return; }
+      if (!f.resultado) { toast('Elegí cómo fue'); return; }
+      campos = { fecha: f.fecha, resultado: f.resultado, fila: f.fila };
+      campos[f.resultado === 'Queja' ? 'problema' : 'comentario'] = texto;
+    } else {
+      if (!texto) { toast('Escribí qué te contestó'); return; }
+      campos = { comentario: texto };
+    }
+    boton.disabled = true; boton.textContent = 'Guardando…';
+    guardarContacto(c, f.campania, campos)
+      .then(function (resp) {
+        var antes = buscarRecien(c.nombre);
+        formulario = null;
+        quitarRecien(c.nombre);
+        if (completo) {
+          recien.push({ nombre: c.nombre, campania: f.campania, fecha: deIso(f.fecha), resultado: f.resultado, texto: texto,
+            fila: resp && resp.fila, nuevo: antes ? antes.nuevo : !f.fila });
+        }
+        toast('Guardado: ' + primerNombre(c.nombre));
+        redibujar();
+        return cargar();
+      })
+      .catch(function (e) { boton.disabled = false; boton.textContent = 'Guardar'; if (!e.vencida) toast(e.message); });
   }
 
   function deshacer(c, boton) {
     var e = buscarRecien(c.nombre);
     if (!e) return;
     boton.disabled = true;
-    enviar({ accion: 'deshacer', cliente: c.nombre, campania: e.campania })
-      .then(function () { quitarRecien(c.nombre); toast('Listo, lo saqué de los enviados'); redibujar(); return cargar(); })
+    enviar({ accion: 'deshacer', cliente: c.nombre, campania: e.campania, fila: String(e.fila || '') })
+      .then(function () {
+        quitarRecien(c.nombre);
+        // Al borrarse una fila, las de abajo suben un lugar.
+        if (e.fila) recien.forEach(function (x) { if (x.fila > e.fila) x.fila -= 1; });
+        formulario = null; toast('Listo, lo saqué de los enviados'); redibujar(); return cargar();
+      })
       .catch(function (err) { boton.disabled = false; if (!err.vencida) toast(err.message); });
   }
 
@@ -317,15 +391,6 @@
     enviar({ accion: 'telefono', cliente: c.nombre, whatsapp: numeroTel })
       .then(function () { c.whatsapp = numeroTel; delete telEscrito[c.nombre]; toast('Número guardado en la Ficha'); redibujar(); })
       .catch(function (err) { boton.disabled = false; boton.textContent = 'Guardar'; if (!err.vencida) toast(err.message); });
-  }
-
-  function guardarRespuesta(c, boton) {
-    var texto = String((formulario && formulario.texto) || '').trim();
-    if (!texto) { toast('Escribí qué te contestó'); return; }
-    boton.disabled = true; boton.textContent = 'Guardando…';
-    guardarContacto(c, formulario.campania, { comentario: texto })
-      .then(function () { formulario = null; quitarRecien(c.nombre); toast('Respuesta de ' + primerNombre(c.nombre) + ' guardada'); return cargar(); })
-      .catch(function (e) { boton.disabled = false; boton.textContent = 'Guardar'; if (!e.vencida) toast(e.message); });
   }
 
   /* ---------- Todos ---------- */
@@ -362,7 +427,7 @@
     var detalle = '';
     if (abiertoEste) {
       var hist = (c.contactos || []).map(function (x) {
-        return '<div class="hist"><b>' + esc(x.fecha) + '</b> · ' + esc(x.campania) +
+        return '<div class="hist"><b>' + esc(x.fecha) + '</b> · ' + esc(x.campania) + (x.resultado ? ' · <b>' + esc(x.resultado) + '</b>' : '') +
           [['Llegada', x.llegada], ['Favoritas', x.favoritas], ['No le gustó', x.noGusto], ['Problema', x.problema], ['Mejoraría', x.mejorar], ['Comentario', x.comentario]]
             .filter(function (p) { return p[1]; }).map(function (p) { return '<div><span>' + p[0] + ':</span> ' + esc(p[1]) + '</div>'; }).join('') + '</div>';
       }).join('') || '<div class="meta">Todavía no hay contactos anotados.</div>';
@@ -371,13 +436,13 @@
           dato('Le alcanzan (sem.)', numero(c.cobertura)) + dato('Atraso (sem.)', c.atraso ? numero(c.atraso) : '0') + dato('Gastó', plata(c.gastado)) +
           dato('WhatsApp', c.whatsapp || '—') + dato('Zona', c.zona || '—') + dato('Estado en la Ficha', c.estadoFicha || '—') + '</div>' +
         (c.notas && c.notas.length ? '<div class="meta" style="margin:6px 0">' + esc(c.notas.join('. ')) + '</div>' : '') +
-        '<div class="meta" style="margin:10px 0 4px;font-weight:700">¿Se puede escribir? ' + esc(c.puedeEscribir) + '</div>' +
+        (/^No \(Ficha/.test(c.puedeEscribir) ? '<div class="meta" style="margin:10px 0 4px;font-weight:700">¿Se puede escribir? ' + esc(c.puedeEscribir) + '</div>' : '') +
         '<div class="chips">' +
           (camp ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="' + esc(camp) + '">Escribir: ' + esc(camp) + '</button>' : '') +
           (c.opinionNuevo ? '<button class="btn wa sm" type="button" style="width:auto" data-acc="escribir" data-i="' + i + '" data-c="Opinión nuevo">Escribir: Opinión nuevo</button>' : '') +
-          '<button class="btn dark sm" type="button" data-acc="responder" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Anotar respuesta</button></div>' +
+          '<button class="btn dark sm" type="button" data-acc="enviado" data-i="' + i + '" data-c="' + esc(camp || (c.opinionNuevo ? 'Opinión nuevo' : 'Otra')) + '">Enviado</button></div>' +
+          (ultimo(c) ? '<div class="meta" style="margin:8px 0 0">Próximo aviso: <b>' + proximoAviso(ultimo(c).fecha, ultimo(c).resultado) + '</b></div>' : '') +
           (c.yaPidio ? '<div class="meta" style="margin:8px 0 0">Ya pidió esta semana.</div>' : (c.difusionActual ? '<div class="meta" style="margin:8px 0 0">Difusión esta semana: <b>' + esc(c.difusionActual.grupo) + '</b>' + (c.difusionActual.prob ? ' (≈' + c.difusionActual.prob + '%)' : '') + ' · ' + esc(c.difusionActual.motivo) + '</div>' : '')) +
-        estadoEnvio(c) +
         (formulario && formulario.nombre === c.nombre ? formularioHtml(c) : '') +
         '<div class="meta" style="margin:12px 0 4px;font-weight:700">Contactos anotados</div>' + hist + '</div>';
     }
@@ -467,13 +532,16 @@
   function renderRespuestas() {
     var lista = datos.respuestas || [];
     r('pill-resp').textContent = lista.length; r('pill-resp').classList.toggle('hidden', !lista.length);
+    var cuenta = {};
+    datos.clientes.forEach(function (c) { (c.contactos || []).forEach(function (x) { if (x.resultado) cuenta[x.resultado] = (cuenta[x.resultado] || 0) + 1; }); });
+    var resumen = Object.keys(cuenta).length ? '<div class="aviso">' + RESULTADOS.map(function (x) { return x[1] + ': <b>' + (cuenta[x[0]] || 0) + '</b>'; }).join(' · ') + '</div>' : '';
     if (!lista.length) {
-      r('s-respuestas').innerHTML = '<div class="empty">Todavía no anotaste respuestas. Cuando un cliente te conteste, anotalo en <b>Esperando respuesta</b>.</div>';
+      r('s-respuestas').innerHTML = resumen + '<div class="empty">Todavía no hay respuestas escritas.</div>';
       return;
     }
     var grupos = [['Cómo llegan las viandas', 'llegada'], ['Las que más les gustaron', 'favoritas'], ['Las que no les gustaron', 'noGusto'],
       ['Problemas', 'problema'], ['Qué mejorarían', 'mejorar'], ['Lo que contestaron', 'comentario']];
-    r('s-respuestas').innerHTML =
+    r('s-respuestas').innerHTML = resumen +
       '<div class="sub" style="margin-bottom:10px">Todo lo que respondieron, ordenado por tema. ' + lista.length + ' respuesta(s) anotadas.</div>' +
       grupos.map(function (g) {
         var items = lista.filter(function (x) { return x[g[1]]; });
@@ -523,15 +591,15 @@
             case 'mas': elegirVista('mas'); break;
             case 'volver': elegirVista('semana'); break;
             case 'espera': esperaAbierta = !esperaAbierta; renderSemana(); break;
-            case 'escribir': escribir(cliente, b.dataset.c); break;
-            case 'reabrir': abrirWhatsApp(cliente.whatsapp, mensajePara(cliente, buscarRecien(cliente.nombre).campania)); break;
-            case 'mande': anotarEnvio(cliente, buscarRecien(cliente.nombre)); break;
-            case 'nomande': quitarRecien(cliente.nombre); redibujar(); break;
+            case 'escribir': abrirWhatsApp(cliente.whatsapp, mensajePara(cliente, b.dataset.c)); break;
+            case 'enviado': abierto = cliente.nombre; marcarEnviado(cliente, b.dataset.c, b); break;
+            case 'responder': abrirFormulario(cliente, ultimo(cliente).campania, ultimo(cliente)); break;
+            case 'corregir': abrirFormulario(cliente, buscarRecien(cliente.nombre).campania, buscarRecien(cliente.nombre)); break;
+            case 'resultado': if (formulario) { formulario.resultado = b.dataset.v; redibujar(); } break;
+            case 'guardar': guardar(cliente, b); break;
+            case 'cancelar': formulario = null; redibujar(); break;
             case 'deshacer': deshacer(cliente, b); break;
             case 'telefono': guardarTelefono(cliente, b); break;
-            case 'responder': formulario = { nombre: cliente.nombre, campania: b.dataset.c, texto: '' }; abierto = cliente.nombre; redibujar(); break;
-            case 'guardar': guardarRespuesta(cliente, b); break;
-            case 'cancelar': formulario = null; redibujar(); break;
             case 'copiar': copiarGrupo(b.dataset.g, b.dataset.t); break;
           }
           return;
@@ -549,6 +617,10 @@
         if (t.matches('[data-r="buscar"]')) renderTodos();
         else if (t.matches('[data-tel]')) telEscrito[t.dataset.tel] = t.value;
         else if (t.matches('[data-f="respuesta"]') && formulario) formulario.texto = t.value;
+        else if (t.matches('[data-f="fecha"]') && formulario) {
+          formulario.fecha = t.value;
+          t.closest('.formu').querySelector('.proximo').textContent = textoProximo();
+        }
       });
     },
     mostrar: function () { if (!datos || Date.now() - ultimaCarga > 30000) cargar(); },

@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 // Solo estas acciones, con solo estos campos: la página no puede pedirle otra cosa a la planilla.
 const ACCIONES = new Map([
-  ["anotar", ["cliente", "campania", "llegada", "favoritas", "noGusto", "problema", "mejorar", "comentario"]],
-  ["deshacer", ["cliente", "campania"]],
+  ["anotar", ["cliente", "campania", "llegada", "favoritas", "noGusto", "problema", "mejorar", "comentario", "fecha", "resultado", "fila"]],
+  ["deshacer", ["cliente", "campania", "fila"]],
   ["telefono", ["cliente", "whatsapp"]],
 ]);
 
