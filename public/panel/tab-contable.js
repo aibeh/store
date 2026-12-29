@@ -110,6 +110,15 @@
     l.appendChild(el('b', '', valor));
     cont.appendChild(l);
   }
+  // Cuánta plata es la meta de la semana según lo facturado, y cuánto margen queda.
+  function metaEnPesos(cont, porcentaje, facturado, gastado) {
+    if (!(facturado > 0)) return;
+    var meta = Math.round(facturado * porcentaje / 100), queda = meta - gastado;
+    var caja = el('div', 'meta-pesos' + (queda < 0 ? ' pasado' : ''));
+    linea(caja, 'Meta: ' + porcentaje + '% de lo facturado', plata(meta));
+    linea(caja, queda < 0 ? 'Te pasaste por' : 'Te queda para gastar', plata(Math.abs(queda)));
+    cont.appendChild(caja);
+  }
   function marca(cont, texto, etiqueta, nivel) {
     var l = el('div', 'linea resultado');
     l.appendChild(el('span', '', texto));
@@ -170,6 +179,7 @@
     var c = bloque('Ingredientes + Packaging');
     linea(c, 'Pagado', plata(d.comidaPag));
     linea(c, 'Pendiente de esta semana', plata(d.comidaPend));
+    metaEnPesos(c, COMIDA_META, d.facturado, d.comida);
     var pc = pct(d.comida, d.facturado), nc = nivel(pc, COMIDA_META, COMIDA_MAX);
     marca(c, d.facturado > 0 ? pc + '% de lo facturado' : 'Sin ventas todavía',
       d.facturado > 0 ? nc[1] + ' (meta ' + COMIDA_META + '%, máx. ' + COMIDA_MAX + '%)' : '—', d.facturado > 0 ? nc[0] : '');
@@ -180,6 +190,7 @@
     linea(p, 'Horas meta', Math.round(d.facturado / VENTA_POR_HORA_META) + ' h');
     linea(p, 'Horas tope', Math.round(d.facturado / VENTA_POR_HORA_TOPE) + ' h');
     linea(p, 'Horas cargadas', d.sinHorarios ? 'sin datos' : horasTexto(d.minutos));
+    metaEnPesos(p, CHICAS_META, d.facturado, d.chicas);
     var pp = pct(d.chicas, d.facturado), np = nivel(pp, CHICAS_META, CHICAS_MAX);
     marca(p, plata(d.chicas) + (d.facturado > 0 ? ', el ' + pp + '%' : ''),
       d.facturado > 0 ? np[1] + ' (meta ' + CHICAS_META + '%, máx. ' + CHICAS_MAX + '%)' : '—', d.facturado > 0 ? np[0] : '');
